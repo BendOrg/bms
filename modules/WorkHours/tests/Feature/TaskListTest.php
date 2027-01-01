@@ -49,6 +49,7 @@ it('gives each work-hours ability to exactly the starter groups the map names, a
         'record-for-others' => ['finance-team', 'bookkeepers', 'admin-team'],
         'view-wh-periods' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
         'view-wh-households' => ['finance-team', 'admin-team'],
+        'view-wh-billing' => ['finance-team', 'admin-team'],
         'move-wh-entries' => ['finance-team', 'admin-team'],
         'view-wh-reports' => ['finance-team', 'bookkeepers', 'admin-team', 'convenors', 'residents', 'auditors'],
         'view-wh-lot-hours' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],

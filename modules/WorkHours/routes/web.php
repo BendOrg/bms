@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\WorkHours\Http\Controllers\BillingController;
 use Modules\WorkHours\Http\Controllers\BoardController;
 use Modules\WorkHours\Http\Controllers\ClosedWorkController;
 use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
@@ -51,6 +52,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/periods/go', [PeriodController::class, 'go'])->name('wh.periods.go');
     Route::get('/work-hours/periods/{start}', [PeriodController::class, 'overview'])->name('wh.periods.show');
     Route::get('/work-hours/periods/{start}/shortfall', [PeriodController::class, 'shortfall'])->name('wh.periods.shortfall');
+    Route::get('/work-hours/billing', [BillingController::class, 'current'])->name('wh.billing.current');
+    Route::get('/work-hours/periods/{start}/billing', [BillingController::class, 'show'])->name('wh.periods.billing');
     Route::post('/work-hours/periods/{start}/bill', [PeriodBillController::class, 'store'])->name('wh.periods.bill');
     Route::post('/work-hours/period-bills/{bill}/withdraw', [PeriodBillController::class, 'withdraw'])->whereNumber('bill')->name('wh.period-bills.withdraw');
     Route::get('/work-hours/periods/{start}/doubles', [DoublesController::class, 'index'])->name('wh.periods.doubles');

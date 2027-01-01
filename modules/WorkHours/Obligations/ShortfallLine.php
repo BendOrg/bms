@@ -23,4 +23,10 @@ final readonly class ShortfallLine
     ) {
         $this->description = ObligationWords::shortfall($reason);
     }
+
+    /** The amount as it is written, with * for the alternative currency (#467). */
+    public function charge(): string
+    {
+        return Charges::amount($this->amount, $this->currency);
+    }
 }

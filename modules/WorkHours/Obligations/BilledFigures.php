@@ -29,6 +29,9 @@ final readonly class BilledFigures
         private array $live,
         public float $liveHours,
         public float $liveAmount,
+        /** The totals by currency, as billed and now (#467). */
+        public Charges $billedCharges,
+        public Charges $liveCharges,
     ) {}
 
     /** @param  list<ShortfallLine>  $lines  the period's live shortfall lines */
@@ -57,6 +60,8 @@ final readonly class BilledFigures
             $live,
             Hours::sum(array_map(fn (ShortfallLine $l): Hours => Hours::fromFloat($l->hours), $lines))->toFloat(),
             Money::sum(array_map(fn (ShortfallLine $l): Money => Money::fromFloat($l->amount), $lines))->toFloat(),
+            Charges::of($billedLines),
+            Charges::of($lines),
         );
     }
 

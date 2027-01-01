@@ -15,14 +15,20 @@ use Modules\WorkHours\Obligations\PeriodCalendar;
  */
 class PeriodBillController extends Controller
 {
-    public function store(string $start, PeriodCalendar $calendar, BilledPeriods $billed): RedirectResponse
+    /** The mark and its withdrawal come back to the page they were pressed on: the shortfall list, or the billing page. */
+    private static function page(Request $request): string
+    {
+        return $request->input('page') === 'billing' ? 'wh.periods.billing' : 'wh.periods.shortfall';
+    }
+
+    public function store(Request $request, string $start, PeriodCalendar $calendar, BilledPeriods $billed): RedirectResponse
     {
         Gate::authorize('bill-wh-periods');
         $period = $calendar->fromKey($start);
 
-        $billed->markWithLiveFigures(request()->user(), $period);
+        $billed->markWithLiveFigures($request->user(), $period);
 
-        return redirect()->route('wh.periods.shortfall', $period->key())
+        return redirect()->route(self::page($request), $period->key())
             ->with('status', 'The period is marked billed. Its figures cannot change now unless the mark is withdrawn.');
     }
 
@@ -39,7 +45,7 @@ class PeriodBillController extends Controller
             $bill->withdraw(trim($data['reason']));
         }
 
-        return redirect()->route('wh.periods.shortfall', $bill->period_start->toDateString())
+        return redirect()->route(self::page($request), $bill->period_start->toDateString())
             ->with('status', 'The billing mark is withdrawn. The period\'s figures can change again.');
     }
 }

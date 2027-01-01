@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Models;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 use Modules\Core\Models\Concerns\AuditsChanges;
+use Modules\WorkHours\Obligations\Charges;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
@@ -36,6 +37,12 @@ class PeriodBillLine extends Model
             'hours' => 'float',
             'amount' => 'float',
         ];
+    }
+
+    /** The amount as it is written, with * for the alternative currency (#467). */
+    public function charge(): string
+    {
+        return Charges::amount($this->amount, $this->currency);
     }
 
     public function auditPersonOwner(): ?int

@@ -37,7 +37,7 @@ final class ObligationWords
             NoteKind::OrganisationAllHours => $note->householdDays === []
                 ? 'no household lived in during the period, so 0 h'
                 : self::householdsLivedIn($note->householdDays, (int) $note->days).': '.Format::hours($note->hours).' h a household for the whole period, so '
-                    .Format::hours($note->totalHours).' h at $'.Format::number($note->money),
+                    .Format::hours($note->totalHours).' h at '.($note->inAlternative ? '*' : '$').Format::number($note->money),
             NoteKind::OrganisationPooled => "Pooled under the organisation's deal (from ".Format::dateLong($note->since).'): '
                 .self::lots($note->lotNos).' owed '.Format::hours($note->owed).' h and did '.Format::hours($note->done).' h, '
                 .Format::hours($note->totalHours).' h short in all; this lot carries '.Format::hours($note->hours).' h.',
@@ -84,6 +84,12 @@ final class ObligationWords
             PayCurrency::Dollars => 'Dollars',
             PayCurrency::Alternative => (string) $alternativeName,
         };
+    }
+
+    /** Whether these words of currency(), kept on a bill too, name the alternative currency (#467). */
+    public static function isAlternative(?string $currency): bool
+    {
+        return ! in_array((string) $currency, ['', self::currency(null, null), self::currency(PayCurrency::Dollars, null)], true);
     }
 
     /** The description of a shortfall line, as it goes on the invoice. */

@@ -74,5 +74,6 @@ it('gives every period page the picker, and opens each of them (#417)', function
         ->assertRedirect('/work-hours/periods/2026-07-01'.$path);
 })->with([
     'shortfall' => ['shortfall', '/shortfall'],
+    'billing' => ['billing', '/billing'],
     'doubles' => ['doubles', '/doubles'],
 ]);

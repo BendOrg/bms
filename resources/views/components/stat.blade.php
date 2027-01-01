@@ -6,7 +6,7 @@
 @php
     [$labelText, $figure] = [
         'lg' => ['text-lg', 'text-[clamp(1.5rem,15cqi,3.75rem)] leading-tight'],
-        'md' => ['text-sm', 'text-3xl'],
+        'md' => ['text-sm', 'text-[clamp(1.25rem,15cqi,1.875rem)] leading-tight'],
     ][$size] ?? throw new InvalidArgumentException("Unknown stat size '{$size}'");
 @endphp
 <x-card :tone="$tone" :attributes="$attributes->class(['@container min-w-0'])"><p class="{{ $labelText }} text-muted">{{ $label }}</p><p class="{{ $figure }} font-bold tabular-nums">{{ $slot }}</p></x-card>

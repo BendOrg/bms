@@ -12,12 +12,12 @@ use Illuminate\View\View;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Values\Hours;
-use Modules\Core\Values\Money;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
+use Modules\WorkHours\Obligations\Charges;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
@@ -42,7 +42,7 @@ class PeriodController extends Controller
     public function go(Request $request, PeriodCalendar $calendar): RedirectResponse
     {
         $pages = ['overview' => 'wh.periods.show', 'summary' => 'wh.periods.summary', 'tasks' => 'wh.periods.tasks', 'task' => 'wh.periods.task',
-            'shortfall' => 'wh.periods.shortfall', 'doubles' => 'wh.periods.doubles',
+            'shortfall' => 'wh.periods.shortfall', 'billing' => 'wh.periods.billing', 'doubles' => 'wh.periods.doubles',
             'households' => 'wh.periods.households', 'household' => 'wh.periods.household', 'person' => 'wh.periods.person'];
         $to = $request->query('to');
         $chosen = $request->query('period');
@@ -67,6 +67,7 @@ class PeriodController extends Controller
         // The period's entries, read once for the facts, and the doubles (#208).
         $entries = PeriodEntries::countingOrWorkedIn($calendar->fromKey($start));
         [$period, $rules, $overview, $calculator] = $this->load($start, $calendar, $reader, $settings, $entries);
+        $bills = $calculator->shortfall($overview);
 
         return view('workhours::periods.overview', [
             'period' => $period,
@@ -79,7 +80,10 @@ class PeriodController extends Controller
             'overview' => $overview,
             'householdLabels' => $register->householdLabels($overview->householdsToName()),
             'totals' => $overview->totals(),
-            'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
+            // What the lots' bills come to, the alternative currency apart (#467).
+            'charges' => Charges::of($bills),
+            'lotCharges' => array_map(Charges::of(...), collect($bills)->groupBy('lotNo')->all()),
+            'billed' => $billed->figures($period, fn (): array => $bills),
             'doublesWaiting' => count($doubles->waiting($period, $entries)),
             // Why somebody is exempt is for those who may see exemptions; the others read that they are (#440).
             'seesDecisions' => Gate::allows('view-exemptions'),
@@ -92,7 +96,6 @@ class PeriodController extends Controller
         [$period, $rules, $overview, $calculator] = $this->load($start, $calendar, $reader, $settings);
 
         $lines = $calculator->shortfall($overview);
-        $figures = $billed->figures($period, fn (): array => $lines);
 
         return view('workhours::periods.shortfall', [
             'period' => $period,
@@ -100,10 +103,8 @@ class PeriodController extends Controller
             'billingOn' => $rules->billingOn,
             'lines' => $lines,
             'hours' => Hours::sum(array_map(fn ($line) => Hours::fromFloat($line->hours), $lines))->toFloat(),
-            'amount' => Money::sum(array_map(fn ($line) => Money::fromFloat($line->amount), $lines))->toFloat(),
-            'bill' => $figures?->bill,
-            // Figures only, payer by id: a name or a description reworded is no change (#331).
-            'billChanged' => $figures?->changed() ?? false,
+            'charges' => Charges::of($lines),
+            'figures' => $billed->figures($period, fn (): array => $lines),
             'mayBill' => Gate::allows('bill-wh-periods'),
             'ended' => CarbonImmutable::now()->startOfDay() > $period->end,
         ]);

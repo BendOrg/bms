@@ -19,7 +19,8 @@
     @elseif ($lines === [])
         <x-help class="max-w-3xl">Nobody is short this period, so there is nothing to invoice.</x-help>
     @else
-        <x-help class="mb-4 max-w-3xl">Work from this list when entering invoices. Each line is one invoice.</x-help>
+        <x-help class="mb-4 max-w-3xl">Work from this list when entering invoices. Each line is one lot's bill.@can('view-wh-billing') To see each payer's lots together, open <a href="{{ route('wh.periods.billing', $period->key(), false) }}">Work hours billing</a>.@endcan</x-help>
+        <x-workhours::alternative-note :$charges />
         <x-table label="Shortfall lines">
             <thead>
                 <tr><th>Bill to</th><th>Lot</th><th class="text-right">Hours</th><th class="text-right">Amount</th><th>Pays in</th><th>Description</th></tr>
@@ -30,7 +31,7 @@
                         <td class="font-semibold">{{ $line->payer }}</td>
                         <td class="whitespace-nowrap">Lot {{ $line->lotNo }}</td>
                         <td class="text-right tabular-nums">@hours($line->hours)</td>
-                        <td class="text-right font-semibold tabular-nums">@money($line->amount)</td>
+                        <td class="text-right font-semibold tabular-nums">{{ $line->charge() }}</td>
                         <td @class(['text-muted' => $line->currency === 'not recorded'])>{{ $line->currency }}</td>
                         <td>{{ $line->description }}</td>
                     </tr>
@@ -40,7 +41,7 @@
                 <tr>
                     <td colspan="2">Total</td>
                     <td class="text-right tabular-nums">@hours($hours)</td>
-                    <td class="text-right tabular-nums">@money($amount)</td>
+                    <td class="text-right tabular-nums">{{ $charges->words() }}</td>
                     <td></td>
                     <td></td>
                 </tr>

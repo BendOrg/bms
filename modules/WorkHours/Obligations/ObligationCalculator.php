@@ -513,9 +513,9 @@ final class ObligationCalculator
             default => $this->billedHours($onLot)->atRate($rate),
         };
 
-        [$amount, $passOn, $notes] = $organisation
+        [$amount, $passOn, $notes, $passOnHours] = $organisation
             ? $this->organisationCharge($f, $lot, $payer, $orgBilling, $this->sumOwed($onLot), $this->sumDone($onLot), $billedAmount)
-            : [$billedAmount, Money::zero(), []];
+            : [$billedAmount, Money::zero(), [], null];
         $amount = $amount->plus($this->formerOwnersAmount($people));
         if (! $this->rules->billingOn) {
             $amount = Money::zero();
@@ -542,7 +542,8 @@ final class ObligationCalculator
         return new LotLine($lot, $kind, $mode, $mode === BillMode::Payer ? $payer?->ownerName : null, $payerPersonId, $people,
             $owed->toFloat(), $done->toFloat(), $short->toFloat(), $amount->toFloat(), $passOn->toFloat(), $passOnTo, $notes,
             $householdPayers, $payerCurrency, $mode === BillMode::Payer ? $payerContactId : null, $householdPayerIds,
-            countsHouseholds: ! $organisation || in_array($orgBilling, [OrgBilling::Shortfall, OrgBilling::Residents], true));
+            countsHouseholds: ! $organisation || in_array($orgBilling, [OrgBilling::Shortfall, OrgBilling::Residents], true),
+            passOnHours: $passOn->isPositive() ? $passOnHours?->toFloat() : null);
     }
 
     /**
@@ -851,7 +852,7 @@ final class ObligationCalculator
      * household for the share of the period someone lived in it (householdDaysLived()), the days of
      * all its households added up and rounded once to the hundredth, as a vacant lot's are (#209, #202).
      *
-     * @return array{Money, Money, list<Note>}
+     * @return array{Money, Money, list<Note>, ?Hours} the last: the hours worked that are passed on, when those are what is
      */
     private function organisationCharge(PeriodFacts $f, LotFact $lot, OwnershipFact $organisation, OrgBilling $orgBilling, Hours $owed, Hours $done, Money $billed): array
     {
@@ -864,18 +865,20 @@ final class ObligationCalculator
         if ($orgBilling === OrgBilling::AllHours) {
             $householdDays = array_values($this->householdDaysLived($f, $lot->id));
             $orgHours = $this->rules->hoursPerPeriod->share(array_sum($householdDays), $f->period->days());
-            $notes[] = Note::organisationAllHours($householdDays, $f->period->days(), $this->rules->hoursPerPeriod, $orgHours, $rate);
+            $notes[] = Note::organisationAllHours($householdDays, $f->period->days(), $this->rules->hoursPerPeriod, $orgHours, $rate,
+                PayCurrency::tryFrom((string) $organisation->currency) === PayCurrency::Alternative);
             $amount = $orgHours->atRate($rate);
             $passOnHours = $done->min($orgHours);
         }
         // Without the deal nothing comes in for the hours worked, so there is nothing to pass on (#451).
-        $passOn = match ($own === null ? $this->rules->orgPassOn : OrgPassOn::None) {
+        $kind = $own === null ? $this->rules->orgPassOn : OrgPassOn::None;
+        $passOn = match ($kind) {
             OrgPassOn::Worked => $orgBilling === OrgBilling::None ? Money::zero() : $passOnHours->atRate($rate),
             OrgPassOn::Received => $amount,
             OrgPassOn::None => Money::zero(),
         };
 
-        return [$amount, $passOn, $notes];
+        return [$amount, $passOn, $notes, $kind === OrgPassOn::Worked ? $passOnHours : null];
     }
 
     /**
@@ -1118,7 +1121,8 @@ final class ObligationCalculator
 
         return new LotLine($line->lot, $line->kind, $line->mode, $line->payerName, $line->payerPersonId, $line->people,
             $line->owed, $line->done, $line->short, $line->amount, $passOn->toFloat(), $passOnTo, $notes,
-            $line->householdPayers, $line->payerCurrency, $line->payerContactId, $line->householdPayerIds);
+            $line->householdPayers, $line->payerCurrency, $line->payerContactId, $line->householdPayerIds,
+            passOnHours: $passOn->isPositive() ? $own->plus($filled)->toFloat() : null);
     }
 
     /** An organisation's lot line carrying $share of its pooled shortfall (pool()). */
@@ -1129,8 +1133,9 @@ final class ObligationCalculator
         $formers = array_values(array_filter($line->people, fn (PersonLine $p): bool => $p->formerOwner));
 
         $amount = $share->atRate($rate);
+        $worked = $this->sumOwed($people)->minus($share)->atLeastZero();
         $passOn = match ($this->rules->orgPassOn) {
-            OrgPassOn::Worked => $this->sumOwed($people)->minus($share)->atLeastZero()->atRate($rate),
+            OrgPassOn::Worked => $worked->atRate($rate),
             OrgPassOn::Received => $amount,
             OrgPassOn::None => Money::zero(),
         };
@@ -1149,7 +1154,8 @@ final class ObligationCalculator
 
         return new LotLine($line->lot, $line->kind, $line->mode, $line->payerName, $line->payerPersonId, $line->people,
             $line->owed, $line->done, $short->toFloat(), $amount->toFloat(), $passOn->toFloat(), $passOnTo, $notes,
-            $line->householdPayers, $line->payerCurrency, $line->payerContactId, $line->householdPayerIds, pooled: true);
+            $line->householdPayers, $line->payerCurrency, $line->payerContactId, $line->householdPayerIds, pooled: true,
+            passOnHours: $passOn->isPositive() && $this->rules->orgPassOn === OrgPassOn::Worked ? $worked->toFloat() : null);
     }
 
     /**

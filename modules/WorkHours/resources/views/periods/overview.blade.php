@@ -20,6 +20,9 @@
 
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         @if ($billingOn)<x-button variant="secondary" size="sm" href="{{ route('wh.periods.shortfall', $period->key(), false) }}">Shortfall list</x-button>@endif
+        @can('view-wh-billing')
+            @if ($billingOn)<x-button variant="secondary" size="sm" href="{{ route('wh.periods.billing', $period->key(), false) }}">Billing</x-button>@endif
+        @endcan
         <x-button variant="secondary" size="sm" href="{{ route('wh.periods.tasks', $period->key(), false) }}">Tasks this period</x-button>
         @can('view-wh-households')
             <x-button variant="secondary" size="sm" href="{{ route('wh.periods.households', $period->key(), false) }}">Tasks by household</x-button>
@@ -42,12 +45,14 @@
         <x-stat tone="leaf" label="Hours done" size="md">@hours($totals['done'])</x-stat>
         <x-stat tone="amber" label="Hours short" size="md">@hours($totals['short'])</x-stat>
         @if ($billingOn)
-            <x-stat tone="orange" label="To invoice" size="md">@money($totals['amount'])</x-stat>
+            <x-stat tone="orange" label="To invoice" size="md">@foreach ($charges->parts() as $part)<span class="block">{{ $part }}</span>@endforeach</x-stat>
             @if ($totals['passOn'] > 0)
                 <x-stat tone="teal" label="Pass on to {{ $overview->passOnTo() }}" size="md">@money($totals['passOn'])</x-stat>
             @endif
         @endif
     </div>
+
+    <x-workhours::alternative-note :$charges />
 
     <x-table label="Hours by household">
         <thead>
@@ -100,7 +105,7 @@
                     <td class="text-right tabular-nums">@hours($line->done)</td>
                     <td class="text-right font-semibold tabular-nums">@hours($line->short)</td>
                     @if ($billingOn)
-                        <td class="text-right tabular-nums">@if ($line->amount > 0)@money($line->amount)@endif</td>
+                        <td class="text-right tabular-nums">@if ($line->amount > 0){{ ($lotCharges[$line->lot->lotNo] ?? $charges)->words() }}@endif</td>
                         <td>
                             {{ $line->billTo }}
                             @if ($line->showsPayerCurrency())

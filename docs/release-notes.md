@@ -2,6 +2,11 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Work hours billing, one total per payer (#467)
+
+1. On a site that already exists, a system admin ticks "See work hours billing" for the Finance Team and the Admin Team on the *Access groups* page. A new site has it from the start.
+2. Amounts in the alternative currency now show `*` instead of `$`. The old BMS did not record who pays in it, so every imported owner counts as paying dollars until somebody records it on the lot's page, next to "Work hours paid in". It counts for a period when it starts on the period's first day or earlier.
+
 ## Record time takes several lines, and residents see the GM report (#466)
 
 On a site that already exists, a system admin ticks two permissions on the *Access groups* page. A new site has them from the start.
