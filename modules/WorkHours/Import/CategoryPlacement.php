@@ -63,19 +63,19 @@ final class CategoryPlacement
         };
     }
 
-    public function taskFor(?int $id): TaskPath
+    /**
+     * Where the entries of a category go: its task when the category is one, else a project, in which each
+     * entry's description names the task (FinishedTasks). A group's own entries go to its project General.
+     */
+    public function placeFor(?int $id): TaskPath
     {
         if ($id === null) {
-            return new TaskPath('Uncategorised', null, 'General', 'General');
+            return new TaskPath('Uncategorised', null, 'General');
         }
 
         $node = $this->nodeFor($id);
 
-        return match (true) {
-            $node->project === null => new TaskPath($node->focusGroup, $node->team, 'General', 'General'),
-            $node->task === null => new TaskPath($node->focusGroup, $node->team, $node->project, 'General'),
-            default => $node,
-        };
+        return $node->project === null ? new TaskPath($node->focusGroup, $node->team, 'General') : $node;
     }
 
     /** @return list<string> each name that is cut, once */

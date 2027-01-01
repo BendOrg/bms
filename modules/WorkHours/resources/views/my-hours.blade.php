@@ -122,7 +122,7 @@
                             <td class="whitespace-nowrap">@date($entry->work_date)</td>
                             <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</x-struck>
                             <x-struck :when="$entry->withdrawn_at !== null" class="whitespace-nowrap">@hours($entry->hours)</x-struck>
-                            <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->note }}</x-struck>
+                            <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->noteBesideTask() }}</x-struck>
                             <td>
                                 @if ($entry->withdrawn_at !== null)
                                     <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}

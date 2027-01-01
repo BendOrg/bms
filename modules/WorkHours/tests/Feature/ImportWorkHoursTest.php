@@ -81,7 +81,7 @@ function iwhTask(Group $group, string $project, string $task): Task
     return Task::query()->where('project_id', $project->id)->where('name', $task)->sole();
 }
 
-it('builds the tree under the committee with General tasks where entries need them', function () {
+it('builds the tree under the committee, with a task called General nowhere', function () {
     iwhRules();
     [$run, $report, $check] = iwhWrite();
 
@@ -102,14 +102,12 @@ it('builds the tree under the committee with General tasks where entries need th
         ->and($pruning->approved_at)->not->toBeNull()
         ->and($pruning->is_board)->toBeFalse();
 
-    // A General task wherever an entry sits above task level: on a project, a team, a focus group, or no category.
-    foreach ([[$gardens, 'Orchard'], [$gardens, 'General'], [$maintenance, 'General'], [$meetings, 'General'], [$old, 'General']] as [$group, $project]) {
-        expect(iwhTask($group, $project, 'General')->approved_by)->toBe($run->by->id);
-    }
+    // Sixteen descriptions above task level, one of them twice, and the task Pruning.
+    expect(Task::query()->where('name', 'General')->exists())->toBeFalse();
     expect(Project::query()->count())->toBe(5)
-        ->and(Task::query()->count())->toBe(6)
+        ->and(Task::query()->count())->toBe(17)
         ->and(Project::query()->whereNotNull('completed_at')->exists())->toBeFalse();
-    expect($report->counts())->toMatchArray(['groups' => 5, 'projects' => 5, 'tasks' => 6]);
+    expect($report->counts())->toMatchArray(['groups' => 5, 'projects' => 5, 'tasks' => 17]);
 });
 
 /** A top-level category named as the committee, with a team and a project under it, and an entry on each end. */
@@ -142,12 +140,12 @@ it('takes a top-level category named as the committee for the committee itself',
     // Its sub-categories are teams directly under the committee.
     $secretarial = iwhGroup('Secretarial Duties', $committee);
     expect($secretarial->kind)->toBe('team')
-        ->and(Entry::query()->where('note', 'Mulching')->sole()->task_id)->toBe(iwhTask($secretarial, 'Minutes', 'General')->id);
+        ->and(Entry::query()->where('note', 'Mulching')->sole()->task_id)->toBe(iwhTask($secretarial, 'Minutes', 'Mulching')->id);
 
     // The committee holds no projects: what was filed on it goes to its team General.
     $general = iwhGroup('General', $committee);
     expect($general->kind)->toBe('team')
-        ->and(Entry::query()->where('note', 'Weeding the front beds')->sole()->task_id)->toBe(iwhTask($general, 'General', 'General')->id)
+        ->and(Entry::query()->where('note', 'Weeding the front beds')->sole()->task_id)->toBe(iwhTask($general, 'General', 'Weeding the front beds')->id)
         ->and(Project::query()->where('group_id', $committee->id)->exists())->toBeFalse();
 
     expect($check->warnings())->toContain('work_categories.csv category 6 "Coordination Committee" is the Coordination Committee itself: its sub-categories become teams under it, and what was filed on it goes to its team "General".');
@@ -193,7 +191,7 @@ it('reuses a focus group whose name differs only in accents, as the database com
 
     expect(Group::query()->whereNull('withdrawn_at')->where('parent_id', $meetings->parent_id)->where('kind', 'focus_group')->pluck('name')->all())
         ->toContain('Méetings')->not->toContain('Meetings')
-        ->and(iwhTask($meetings, 'General', 'General'))->toBeInstanceOf(Task::class);
+        ->and(iwhTask($meetings, 'General', 'Committee meeting'))->toBeInstanceOf(Task::class);
     expect($report->counts())->toMatchArray(['groups' => 3]);
 });
 
@@ -241,7 +239,7 @@ it('imports entries with worker, credit, task, entered-by and cut notes', functi
     $first = Entry::query()->where('note', 'Weeding the front beds')->sole();
     expect($first->worker_contact_id)->toBe($anna->id)
         ->and($first->credit_contact_id)->toBe($anna->id)
-        ->and($first->task_id)->toBe(iwhTask($gardens, 'General', 'General')->id)
+        ->and($first->task_id)->toBe(iwhTask($gardens, 'General', 'Weeding the front beds')->id)
         ->and($first->work_date->toDateString())->toBe('2016-07-10')
         ->and($first->hours)->toBe(3.5)
         ->and($first->entered_by)->toBe($anna->id)
@@ -253,16 +251,99 @@ it('imports entries with worker, credit, task, entered-by and cut notes', functi
     $helped = Entry::query()->where('note', 'Helped a neighbour')->sole();
     expect($helped->worker_contact_id)->toBe($cara->id)->and($helped->credit_contact_id)->toBe($cara->id);
     expect(Entry::query()->where('note', 'Pruning roses')->sole()->task_id)->toBe(iwhTask($gardens, 'Orchard', 'Pruning')->id)
-        ->and(Entry::query()->where('note', 'Odd job')->sole()->task_id)->toBe(iwhTask(iwhGroup('Uncategorised', $committee), 'General', 'General')->id)
+        ->and(Entry::query()->where('note', 'Odd job')->sole()->task_id)->toBe(iwhTask(iwhGroup('Uncategorised', $committee), 'General', 'Odd job')->id)
         ->and(Entry::query()->where('note', 'Committee meeting')->where('worker_contact_id', $ben->id)->sole()->task_id)
-        ->toBe(iwhTask(iwhGroup('Meetings', $committee), 'General', 'General')->id);
+        ->toBe(iwhTask(iwhGroup('Meetings', $committee), 'General', 'Committee meeting')->id);
 
     $long = Entry::query()->where('note', 'like', 'Long description%')->sole();
     expect(mb_strlen($long->note))->toBe(255)->and($long->note)->toEndWith('…');
 
     expect($check->warnings())->toContain('1 entry in work_entries.csv is filed under an old period that does not hold its date: it counts in the period of its date.')
         ->toContain('1 note in work_entries.csv is longer than 255 characters and is cut.')
+        ->toContain('1 description in work_entries.csv is longer than the 160 characters of a task name: the name is cut, and the note keeps the rest.')
         ->toContain('1 entry in work_entries.csv has hours of 0 or less and is left out.');
+});
+
+it('turns a description into a finished task and puts the hours on it', function () {
+    iwhRules();
+    [$run] = iwhWrite();
+    $gardens = iwhGroup('Gardens', iwhGroup('Maintenance', Group::query()->where('kind', 'committee')->sole()));
+
+    $task = iwhTask($gardens, 'Orchard', 'Orchard netting');
+    expect($task->status)->toBe(TaskStatus::Closed)
+        ->and($task->closed_by)->toBe($run->by->id)
+        ->and($task->closed_at)->not->toBeNull()
+        ->and($task->approved_by)->toBe($run->by->id)
+        ->and($task->approved_at)->not->toBeNull()
+        ->and($task->is_board)->toBeFalse()
+        // The words are the worker's, so the trail's copy of them goes when that person's data is removed.
+        ->and($task->added_by)->toBe($run->find('user', 5)->id)
+        ->and($task->counts())->toBeTrue();
+    expect($task->entries()->sole()->note)->toBe('Orchard netting');
+
+    // Nobody can record on a finished task; its project stays open for new ones.
+    expect(Task::query()->open()->pluck('name')->all())->toBe(['Pruning'])
+        ->and($task->project->completed_at)->toBeNull();
+});
+
+it('puts entries with the same words in the same project on one task', function () {
+    iwhRules();
+    [$run] = iwhWrite(['work_entries' => function (array $rows) {
+        $rows[0]['description'] = 'Weeding';
+        $rows[1]['description'] = '  weeding. ';
+        $rows[8]['description'] = "WEEDING\nagain";
+        $rows[15]['description'] = 'Weeding';
+
+        return $rows;
+    }]);
+    $gardens = iwhGroup('Gardens', iwhGroup('Maintenance', Group::query()->where('kind', 'committee')->sole()));
+
+    // Entry 12 says Weeding too. The first spelling names the task; each entry keeps its own words.
+    $weeding = iwhTask($gardens, 'General', 'Weeding');
+    expect($weeding->entries()->orderBy('id')->pluck('note')->all())->toBe(['Weeding', 'weeding.', 'Weeding'])
+        ->and($weeding->added_by)->toBe($run->find('user', 1)->id)
+        ->and(iwhTask($gardens, 'General', 'WEEDING again')->entries()->count())->toBe(1)
+        // The same words in another project are another task.
+        ->and(iwhTask($gardens, 'Orchard', 'Weeding')->entries()->count())->toBe(1);
+});
+
+it('puts entries that say nothing on a finished task No description', function () {
+    iwhRules();
+    [$run] = iwhWrite(['work_entries' => function (array $rows) {
+        $rows[0]['description'] = null;
+        $rows[1]['description'] = '  ';
+        $rows[8]['description'] = '-';
+
+        return $rows;
+    }]);
+    $gardens = iwhGroup('Gardens', iwhGroup('Maintenance', Group::query()->where('kind', 'committee')->sole()));
+
+    $task = iwhTask($gardens, 'General', 'No description');
+    expect($task->status)->toBe(TaskStatus::Closed)
+        ->and($task->added_by)->toBe($run->by->id)
+        ->and($task->entries()->orderBy('id')->pluck('note')->all())->toBe([null, null, '-']);
+});
+
+it('leaves an open task of the same name, set up by hand, alone', function () {
+    iwhRules();
+    $gardens = GroupsFixture::team('Gardens', GroupsFixture::focusGroup('Maintenance'));
+    $project = Project::factory()->create(['group_id' => $gardens->id, 'name' => 'Orchard']);
+    $open = Task::factory()->create(['project_id' => $project->id, 'name' => 'Orchard netting']);
+
+    iwhWrite();
+
+    expect($open->fresh()->status)->toBe(TaskStatus::Listed)
+        ->and($open->entries()->exists())->toBeFalse()
+        ->and(Task::query()->where('project_id', $project->id)->where('name', 'Orchard netting')->where('status', TaskStatus::Closed)->sole()->entries()->count())->toBe(1);
+});
+
+it('cuts a description too long for a task name and keeps it in the note', function () {
+    iwhRules();
+    iwhWrite();
+
+    $entry = Entry::query()->where('note', 'like', 'Long description%')->sole();
+    expect(mb_strlen($entry->task->name))->toBe(160)->and($entry->task->name)->toEndWith('…')
+        ->and(mb_strlen($entry->note))->toBe(255);
 });
 
 it('leaves out an entry with no date, with one warning, and refuses a date that is not a date', function () {

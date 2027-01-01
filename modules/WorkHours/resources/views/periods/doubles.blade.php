@@ -48,7 +48,7 @@
                                 @endif
                             </td>
                             <td>{{ $entry->source() }}</td>
-                            <td>{{ $entry->note }}</td>
+                            <td>{{ $entry->noteBesideTask() }}</td>
                             <td>
                                 @if ($entry->double_kept_by !== null)
                                     Kept @date($entry->double_kept_at)

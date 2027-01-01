@@ -119,7 +119,7 @@
                                 <span class="text-muted">(counts for {{ $entry->creditTo->name }})</span>
                             @endif
                         </td>
-                        <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->note }}</x-struck>
+                        <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->noteBesideTask() }}</x-struck>
                         <td>
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}

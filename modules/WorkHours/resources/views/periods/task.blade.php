@@ -33,7 +33,7 @@
                         <x-struck :when="$struck">{{ $entry->worker->name }}</x-struck>
                         <x-struck :when="$struck">{{ $entry->creditTo->name }}</x-struck>
                         <x-struck :when="$struck" class="text-right tabular-nums">@hours($entry->hours)</x-struck>
-                        <x-struck :when="$struck" class="min-w-48">{{ $entry->note }}</x-struck>
+                        <x-struck :when="$struck" class="min-w-48">{{ $entry->noteBesideTask() }}</x-struck>
                         <x-struck :when="$struck">{{ $entry->source() }}</x-struck>
                         <td>
                             @if ($struck)

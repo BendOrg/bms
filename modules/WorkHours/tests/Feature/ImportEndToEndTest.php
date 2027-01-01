@@ -74,7 +74,7 @@ it('checks, then writes, imports everything and sends nothing', function () {
     // The admin and the six old users who are not group users; nobody is made twice.
     expect(ie2eCounts())->toMatchArray([
         'contacts' => 7, 'lots' => 3, 'households' => 4, 'owners' => 5, 'occupancies' => 5,
-        'groups' => 5, 'projects' => 5, 'tasks' => 6, 'entries' => 20, 'exemptions' => 1, 'bills' => 2,
+        'groups' => 5, 'projects' => 5, 'tasks' => 17, 'entries' => 20, 'exemptions' => 1, 'bills' => 2,
     ]);
     expect(PeriodBill::query()->orderBy('period_start')->get()->map(fn (PeriodBill $b) => $b->period_start->toDateString())->all())
         ->toBe(['2016-07-01', '2017-01-01']);

@@ -140,7 +140,8 @@ class PeriodController extends Controller
                 ->with(['worker', 'creditTo', 'paperSheet'])
                 ->orderBy('work_date')
                 ->orderBy('id')
-                ->get(),
+                ->get()
+                ->each(fn (Entry $entry) => $entry->setRelation('task', $task)),
         ]);
     }
 

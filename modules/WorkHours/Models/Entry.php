@@ -11,6 +11,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Values\Hours;
 use Modules\WorkHours\Database\Factories\EntryFactory;
+use Modules\WorkHours\Tasks\TaskWords;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
 class Entry extends Model
@@ -40,13 +41,22 @@ class Entry extends Model
         ];
     }
 
-    /** Where the line came from: "online", or the paper sheet it was entered from. */
+    /**
+     * The note as a list shows it beside the task: none when it only repeats the task's name, as on the finished
+     * tasks the old BMS's descriptions became (#442). The note itself stays, for when the entry is moved.
+     */
+    public function noteBesideTask(): ?string
+    {
+        return TaskWords::same($this->note, $this->task?->getAttribute('name')) ? null : $this->note;
+    }
+
     /** The Move pop-up's title: whose hours, how many, which day (the worker is loaded). */
     public function moveTitle(): string
     {
         return 'Move '.$this->worker->getAttribute('name')."'s ".Format::hours($this->hoursValue()).' h on '.Format::date($this->asDateTime($this->getAttribute('work_date')));
     }
 
+    /** Where the line came from: "online", or the paper sheet it was entered from. */
     public function source(): string
     {
         return $this->paper_sheet_id === null ? 'online' : 'paper sheet '.$this->paperSheet?->getAttribute('ref');
