@@ -75,7 +75,7 @@ class GroupController extends Controller
         return redirect()->route('groups.show', $group->id)->with('status', "{$group->name} is added.");
     }
 
-    public function show(Groups $groups, int $communityGroup): View
+    public function show(Request $request, Groups $groups, int $communityGroup): View
     {
         $group = Group::current()->with('parent')->findOrFail($communityGroup);
         $today = BendDate::today();
@@ -99,6 +99,9 @@ class GroupController extends Controller
             'requests' => $canManageMembers
                 ? GroupMembership::open()->where('state', MembershipState::Requested->value)->where('group_id', $group->id)->with('contact')->orderBy('id')->get()
                 : collect(),
+            // Someone else answers one's own request to join, except a system admin's (#452).
+            'viewerId' => $request->user()->id,
+            'acceptsOwn' => $request->user()->isSystemAdmin(),
             'canSeeMembers' => $canSeeMembers,
             'canManageMembers' => $canManageMembers,
             'canManageRoles' => $canManageRoles,

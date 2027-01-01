@@ -64,7 +64,7 @@ class Memberships
 
     /**
      * Accepts a waiting request: the membership is current from $from (today when none is given), accepted by
-     * $by. Nobody accepts their own request.
+     * $by. Nobody accepts their own request but a system admin (#452).
      */
     public function accept(GroupMembership $request, Contact $by, ?string $from = null): GroupMembership
     {
@@ -74,8 +74,8 @@ class Memberships
             if ($fresh->withdrawn_at !== null || $fresh->state !== MembershipState::Requested) {
                 throw ValidationException::withMessages(['membership' => 'This request is no longer waiting.']);
             }
-            if ($fresh->contact_id === $by->id) {
-                throw ValidationException::withMessages(['membership' => 'Nobody accepts their own request.']);
+            if ($fresh->contact_id === $by->id && ! $by->isSystemAdmin()) {
+                throw ValidationException::withMessages(['membership' => 'You cannot accept your own request. Someone else who manages the group\'s members can, or a system admin.']);
             }
             $from = Dates::from($from);
             self::refuseOverlap($fresh->contact_id, $locked->id, $from);

@@ -2,6 +2,14 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Lot owners confirm stays, and are asked about stays past their end (#452)
+
+The release adds a column to `occupancies` and the nightly job `register:remind-stays` (01:20), which the existing scheduler runs. It emails a lot's owner once about a stay whose expected end passed in the last 14 days (`stay_reminder_days_back` in `modules/Register/config/register.php`). On staging these emails reach only the addresses in `BMS_STAGING_MAIL_TO`; the home page asks either way.
+
+## Closed tasks and completed projects can be reopened (#452)
+
+Nothing needs doing by hand. Whoever manages a group's tasks finds *Closed tasks and projects* on *Task lists* and on the group's page.
+
 ## Possible doubles: accept a line or ask about it (#452)
 
 Officers accept single lines, or ask the person who did the work, instead of withdrawing another person's entry. The release adds a table and changes no entry. A new site lets the Finance Team, the Bookkeepers and the Admin Team do this. On a site that already exists a system admin ticks "Settle possible doubles" for the Admin Team on the *Access groups* page. On staging the question's email reaches only the addresses in `BMS_STAGING_MAIL_TO`; the question shows on *My hours* either way.

@@ -108,14 +108,30 @@ it('refuses a request to a withdrawn group and withdraws waiting requests with t
         ->and(GroupMembership::open()->where('group_id', $team->id)->exists())->toBeFalse();
 });
 
-it('lets nobody accept their own request', function () {
+it('lets nobody but a system admin accept their own request', function () {
     $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
     $admin = GroupsFixture::officer();
     $request = app(Memberships::class)->ask($admin, $team);
 
     $this->actingAs($admin)->post(route('groups.requests.accept', $request->id, false))->assertSessionHasErrors('membership');
-    expect(jrRefusal(fn () => app(Memberships::class)->accept($request, $admin)))->toBe(['membership' => 'Nobody accepts their own request.'])
+    expect(jrRefusal(fn () => app(Memberships::class)->accept($request, $admin)))->toBe(['membership' => 'You cannot accept your own request. Someone else who manages the group\'s members can, or a system admin.'])
         ->and($request->fresh()->state)->toBe(MembershipState::Requested);
+    $this->actingAs($admin)->get(route('groups.show', $team->id, false))->assertOk()
+        ->assertSee('Someone else answers your own request')->assertDontSee(route('groups.requests.accept', $request->id, false), false);
+});
+
+it('lets a system admin accept their own request, and cancel rather than refuse it (#452)', function () {
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $admin = Contact::factory()->systemAdmin()->create();
+    $request = app(Memberships::class)->ask($admin, $team);
+
+    $this->actingAs($admin)->get(route('groups.show', $team->id, false))->assertOk()
+        ->assertSee(route('groups.requests.accept', $request->id, false), false)->assertDontSee(route('groups.requests.refuse', $request->id, false), false);
+    $this->post(route('groups.requests.accept', $request->id, false))->assertSessionHasNoErrors();
+
+    expect($request->fresh()->state)->toBe(MembershipState::Current)
+        ->and($request->fresh()->accepted_by)->toBe($admin->id)
+        ->and(app(Groups::class)->isMember($admin->id, $team))->toBeTrue();
 });
 
 it('keeps a role holder from leaving on My details', function () {
