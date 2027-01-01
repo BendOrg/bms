@@ -338,6 +338,9 @@ final class ObligationCalculator
         if ($this->rules->orgBilling === OrgBilling::Shortfall && $f->pooling !== []) {
             $lines = $this->pool($f, $lines);
         }
+        if ($this->rules->orgBilling === OrgBilling::AllHours && $this->rules->orgPassOn === OrgPassOn::Worked && $this->rules->billingOn && $f->pooling !== []) {
+            $lines = $this->shareWork($f, $lines);
+        }
 
         return new PeriodOverview($f->period, $lines, $f->hoursDone);
     }
@@ -975,6 +978,121 @@ final class ObligationCalculator
         }
 
         return $shares;
+    }
+
+    /**
+     * The pass-on of the lots an organisation with the deal pays for, when it pays for all hours and the hours
+     * worked are passed on (#448, ruled 1 Jan 2027). Each household's own hours count up to what the organisation
+     * pays for it (wh.hours_per_period for the days lived in). What a household did over that fills up the
+     * organisation's other households, in the order of the lot numbers, until it is used up. So the organisation's
+     * hours worked are passed on, never more than it pays for; what it pays does not change.
+     *
+     * A person's hours count once (#197): what they spent on a vacant lot of their own is left out, in proportion,
+     * and so are the lines of a vacant lot's owner, who owes those hours themselves. Someone who owes nothing
+     * brings all their hours, on the lot they lived on last, as in pool().
+     *
+     * @param  list<LotLine>  $lines
+     * @return list<LotLine>
+     */
+    private function shareWork(PeriodFacts $f, array $lines): array
+    {
+        $organisations = [];
+        $spent = [];
+        foreach ($lines as $i => $line) {
+            if ($line->kind === LotKind::Organisation && $line->payerContactId !== null && isset($f->pooling[$line->payerContactId])) {
+                $organisations[$line->payerContactId][$i] = $line->lot->lotNo;
+            }
+            foreach ($line->people as $p) {
+                if ($p->vacantOwner) {
+                    $spent[$p->personId] = ($spent[$p->personId] ?? Hours::zero())->plus(self::h($p->done));
+                }
+            }
+        }
+
+        foreach ($organisations as $organisationId => $lots) {
+            uasort($lots, strnatcmp(...));
+            $spare = Hours::zero();
+            $paid = [];
+            $own = [];
+            foreach (array_keys($lots) as $i) {
+                $paid[$i] = $this->hoursPaidByHousehold($f, $lines[$i]->lot);
+                $own[$i] = array_map(fn (): Hours => Hours::zero(), $paid[$i]);
+                foreach ($this->hoursByHousehold($f, $lines[$i], $spent) as $household => $done) {
+                    $counts = $done->min($paid[$i][$household] ?? Hours::zero());
+                    $own[$i][$household] = $counts;
+                    $spare = $spare->plus($done->minus($counts));
+                }
+            }
+            foreach (array_keys($lots) as $i) {
+                $filled = Hours::zero();
+                foreach ($paid[$i] as $household => $hours) {
+                    $part = $hours->minus($own[$i][$household])->min($spare);
+                    $filled = $filled->plus($part);
+                    $spare = $spare->minus($part);
+                }
+                $lines[$i] = $this->sharedWorkLine($lines[$i], $f->pooling[$organisationId], Hours::sum($own[$i]), $filled, Hours::sum($paid[$i]));
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * The hours an organisation pays for on a lot, by household, adding up to what organisationCharge() bills.
+     *
+     * @return array<int, Hours> by household id, lowest first
+     */
+    private function hoursPaidByHousehold(PeriodFacts $f, LotFact $lot): array
+    {
+        $days = $this->householdDaysLived($f, $lot->id);
+        ksort($days);
+        $share = fn (int $n): Hours => $this->rules->hoursPerPeriod->share($n, $f->period->days());
+
+        return $days === [] ? [] : $this->settle(array_map($share, $days), $share(array_sum($days)));
+    }
+
+    /**
+     * The hours each household of a lot did in the period (shareWork()).
+     *
+     * @param  array<int, Hours>  $spent  person id => hours spent on a vacant lot of their own
+     * @return array<int, Hours> by household id
+     */
+    private function hoursByHousehold(PeriodFacts $f, LotLine $line, array $spent): array
+    {
+        $done = [];
+        foreach ($line->people as $p) {
+            if ($p->vacantOwner) {
+                continue;
+            }
+            $all = $this->doneBy($f, $p->personId);
+            $hours = self::h($p->done);
+            // With the household offset off, the line of someone who owes nothing shows no hours (residentRows()).
+            if (! $this->rules->householdOffset && ! $this->owe($f, $p->personId)[0]->isPositive() && $this->lastLot($f, $p->personId) === $line->lot->id) {
+                $hours = $all;
+            }
+            if (isset($spent[$p->personId]) && $all->isPositive()) {
+                $hours = $hours->minus($spent[$p->personId]->share($hours->hundredths, $all->hundredths))->atLeastZero();
+            }
+            $done[(int) $p->householdId] = ($done[(int) $p->householdId] ?? Hours::zero())->plus($hours);
+        }
+
+        return $done;
+    }
+
+    /** An organisation's lot line passing on its households' $own hours and the $filled ones from others (shareWork()). */
+    private function sharedWorkLine(LotLine $line, CarbonImmutable $since, Hours $own, Hours $filled, Hours $paid): LotLine
+    {
+        $passOn = $own->plus($filled)->atRate($this->orgRate);
+        $passOnTo = $passOn->isPositive() ? $this->rules->orgPassOnTo : '';
+        $notes = array_values(array_filter($line->notes, fn (Note $n): bool => $n->kind !== NoteKind::PassOn));
+        $notes[] = Note::organisationSharedWork($since, $own, $filled, $paid);
+        if ($passOn->isPositive()) {
+            $notes[] = Note::passOn($passOn, $passOnTo);
+        }
+
+        return new LotLine($line->lot, $line->kind, $line->mode, $line->payerName, $line->payerPersonId, $line->people,
+            $line->owed, $line->done, $line->short, $line->amount, $passOn->toFloat(), $passOnTo, $notes,
+            $line->householdPayers, $line->payerCurrency, $line->payerContactId, $line->householdPayerIds);
     }
 
     /** An organisation's lot line carrying $share of its pooled shortfall (pool()). */

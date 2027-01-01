@@ -16,7 +16,7 @@ Goals:
 
 Non-goals:
 
-- The deal changes nothing under the other three values of `wh.org_billing`. Under `all_hours` the organisation pays for every hour owed whatever was worked; under `none` nothing is billed; under `residents` each resident pays for their own hours, and pooling there would let a stranger's spare hours in another house cover a resident's own bill. We ruled that out (owner's ruling, 20 December 2026: shortfall only).
+- The deal changes nothing under the other three values of `wh.org_billing`. Under `all_hours` the organisation pays for every hour owed whatever was worked (since 1 January 2027 the deal does change what is passed on then, see "When the organisation pays for all hours", #448); under `none` nothing is billed; under `residents` each resident pays for their own hours, and pooling there would let a stranger's spare hours in another house cover a resident's own bill. We ruled that out (owner's ruling, 20 December 2026: shortfall only).
 - A person's own figures ("My hours", "My household hours") do not change. The deal is between Bend and the organisation, about what the organisation pays.
 - Lots that are not owned by an organisation are not touched.
 
@@ -67,6 +67,14 @@ Each lot's share replaces its `short` and is what its bill says, in hours and in
 Each pooled lot gets a note, written by `ObligationWords` like the others, saying what was pooled, for example: "Pooled under the organisation's deal (from 1 January 2028): lots 3, 4, 6 and 15 owed 192 h and did 178 h, 14 h short in all; this lot carries 10 h." The bill line's description takes the note as today.
 
 Nothing else in the bill changes: one line per lot, the payer stamped as today. Bill lines keep the lot number in a 20-character column (`wh_period_bill_lines.lot_no`), which a list of pooled lots would soon outgrow, and the MYOB export goes lot by lot.
+
+### When the organisation pays for all hours
+
+Ruled by the owner on 1 January 2027 (#448). Under `wh.org_billing = all_hours` the organisation pays `wh.hours_per_period` for every household, worked or not, and Bend passes on the value of the hours worked. With the deal, the hours a household did over its own count for the organisation's other households that fell short. We fill them up in the order of the lot numbers, and within a lot by household, until the spare hours are used up. So the pass-on of all the lots is the value of the hours worked, up to what the organisation pays for.
+
+For example, with 24 hours a household at $25, lot 3's households did 1 and 24 hours and lot 4's did 99 and 1. The organisation pays $1,200 for each lot. The 75 hours over fill up lot 3 (23 hours), then lot 4's other household (23 hours), so $1,200 is passed on for each lot.
+
+What the organisation pays does not change, and nobody on its lots is short. Without the deal, or under another value of `wh.org_passon`, nothing changes. Each lot's note says how many hours are its households' own and how many came from other households.
 
 ## Where you set it
 

@@ -79,7 +79,7 @@ final class WorkHoursSettings
             new SettingDefinition('wh.org_passon', $m, 'What is passed on to the worker for organisation work', 'choice',
                 choices: array_column(OrgPassOn::cases(), 'value'),
                 policy: 'work-contributions',
-                help: 'The amount shown as to be passed on for an organisation lot, to whoever the next setting names. worked: the value of the hours its residents worked. received: everything the organisation was billed. none: nothing.'),
+                help: 'The amount shown as to be passed on for an organisation lot, to whoever the next setting names. worked: the value of the hours its residents worked, for an organisation that pays for all hours; if it has a work hours deal, a household\'s extra hours count for its other households that fell short. received: everything the organisation was billed. none: nothing.'),
             new SettingDefinition('wh.org_passon_to', $m, 'Who organisation pass-on goes to', 'text',
                 policy: 'work-contributions',
                 help: 'The name the pass-on amount for organisation work is shown as going to, for example BENCH.'),

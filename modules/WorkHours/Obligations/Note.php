@@ -119,6 +119,15 @@ final readonly class Note
         return new self(NoteKind::OrganisationPooled, hours: $carried, totalHours: $short, since: $since, lotNos: $lotNos, owed: $owed, done: $done);
     }
 
+    /**
+     * An organisation's lot that shares worked hours under its deal from $since (#448): $own of its households'
+     * hours count there and $filled came from other households, of the $paid the organisation pays for.
+     */
+    public static function organisationSharedWork(CarbonImmutable $since, Hours $own, Hours $filled, Hours $paid): self
+    {
+        return new self(NoteKind::OrganisationSharedWork, hours: $own, totalHours: $filled, since: $since, owed: $paid, done: $own->plus($filled));
+    }
+
     public static function passOn(Money $amount, string $to): self
     {
         return new self(NoteKind::PassOn, ref: $to, money: $amount);

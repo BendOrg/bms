@@ -74,13 +74,14 @@ test('makes every starter group on staging, where reviewers are put in them', fu
     )->and(Contact::query()->count())->toBe(1);
 });
 
-test('sets Bend\'s rules: no carry-over, and hours offset within a household', function () {
+test('sets Bend\'s rules: no carry-over, hours offset within a household, and organisations paying for all hours', function () {
     ipsPeriods();
 
     app(ImportPreparationSeeder::class)->run();
 
     expect(PolicyVersionSetting::query()->where('setting_key', 'wh.carry_over')->value('value'))->toBe('none')
         ->and(PolicyVersionSetting::query()->where('setting_key', 'wh.household_offset')->value('value'))->toBe('yes')
+        ->and(PolicyVersionSetting::query()->where('setting_key', 'wh.org_billing')->value('value'))->toBe('all_hours')
         ->and(PolicyVersionSetting::query()->where('setting_key', 'wh.rate_per_hour')->exists())->toBeTrue();
 });
 

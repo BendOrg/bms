@@ -37,6 +37,8 @@ enum NoteKind: string
      * $totalHours short in all, of which this lot carries $hours.
      */
     case OrganisationPooled = 'organisation_pooled';
+    /** An organisation that pays for all hours: the worked hours its households share under its deal (#448). */
+    case OrganisationSharedWork = 'organisation_shared_work';
     /** $money passed on to $ref for the work done. */
     case PassOn = 'pass_on';
 }

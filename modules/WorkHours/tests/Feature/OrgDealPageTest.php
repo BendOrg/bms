@@ -5,9 +5,15 @@ use Illuminate\Support\Str;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Obligations\OrgDeals;
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
@@ -176,4 +182,23 @@ it('lets a system admin make an owner with a log-in an organisation and record i
 
     $this->post(route('wh.org-deals.store', [], false), ['contact_id' => $owner->id, 'from_date' => '2027-01-01', 'pools' => '1', 'decision_ref' => 'Made-up decision'])->assertSessionHasNoErrors();
     expect(OrgDeals::poolingOn(CarbonImmutable::parse('2027-01-01'), [$owner->id]))->toHaveKey($owner->id);
+});
+
+it('shows on the overview what an organisation pays and what is passed on, its households\' spare hours shared (#448)', function () {
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'yes', 'wh.org_billing' => 'all_hours', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'Made-up Group', 'wh.hours_per_period' => '24', 'wh.rate_per_hour' => '25', 'wh.org_rate' => '']);
+    $org = odpOrg();
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2026-07-01', 'pools' => true]);
+    foreach (['3' => 4, '4' => 30] as $lotNo => $hours) {
+        $lot = Lot::factory()->create(['lot_no' => (string) $lotNo]);
+        LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
+        $tenant = Contact::factory()->create();
+        Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => Household::factory()->create(['lot_id' => $lot->id])->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+        foreach (array_fill(0, intdiv($hours, 2), 2) as $n => $part) {
+            Entry::factory()->create(['worker_contact_id' => $tenant->id, 'credit_contact_id' => $tenant->id, 'work_date' => CarbonImmutable::parse('2026-07-02')->addDays($n)->toDateString(), 'hours' => $part]);
+        }
+    }
+    odpAs('finance-team');
+
+    // 4 h and 24 h of their own, and 6 h over from lot 4 to lot 3: 34 h at $25. The organisation pays 48 h.
+    $this->get('/work-hours/periods/2026-07-01')->assertOk()->assertSeeInOrder(['To invoice', '$1,200.00', 'Pass on to Made-up Group', '$850.00', 'Lot 3', 'and 6 h over from other households, so 10 of 24 h count as worked', 'Pass on $250.00 to Made-up Group', 'Lot 4', 'Pass on $600.00 to Made-up Group']);
 });

@@ -40,12 +40,15 @@
         <x-help class="mb-4 max-w-3xl">Billing is switched off, so no amounts are shown and there is no shortfall list.</x-help>
     @endunless
 
-    <div class="mb-6 grid max-w-4xl gap-3 sm:grid-cols-2 {{ $billingOn ? 'lg:grid-cols-4' : 'lg:grid-cols-3' }} print:grid-cols-4">
+    <div class="mb-6 grid max-w-4xl gap-3 sm:grid-cols-2 {{ match (true) { ! $billingOn => 'lg:grid-cols-3', $totals['passOn'] > 0 => 'lg:grid-cols-5', default => 'lg:grid-cols-4' } }} {{ $totals['passOn'] > 0 ? 'print:grid-cols-5' : 'print:grid-cols-4' }}">
         <x-stat tone="teal" label="Hours owed" size="md">@hours($totals['owed'])</x-stat>
         <x-stat tone="leaf" label="Hours done" size="md">@hours($totals['done'])</x-stat>
         <x-stat tone="amber" label="Hours short" size="md">@hours($totals['short'])</x-stat>
         @if ($billingOn)
             <x-stat tone="orange" label="To invoice" size="md">@money($totals['amount'])</x-stat>
+            @if ($totals['passOn'] > 0)
+                <x-stat tone="teal" label="Pass on to {{ $overview->passOnTo() }}" size="md">@money($totals['passOn'])</x-stat>
+            @endif
         @endif
     </div>
 

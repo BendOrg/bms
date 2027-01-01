@@ -37,6 +37,10 @@ final class ObligationWords
             NoteKind::OrganisationPooled => "Pooled under the organisation's deal (from ".Format::dateLong($note->since).'): '
                 .self::lots($note->lotNos).' owed '.Format::hours($note->owed).' h and did '.Format::hours($note->done).' h, '
                 .Format::hours($note->totalHours).' h short in all; this lot carries '.Format::hours($note->hours).' h.',
+            NoteKind::OrganisationSharedWork => "Hours shared under the organisation's deal (from ".Format::dateLong($note->since).'): '
+                .Format::hours($note->hours)." h of the households' own count here, "
+                .($note->totalHours?->isPositive() ? 'and '.Format::hours($note->totalHours).' h over from other households, ' : '')
+                .'so '.Format::hours($note->done).' of '.Format::hours($note->owed).' h count as worked.',
             NoteKind::PassOn => 'pass on '.Format::money($note->money).' to '.$note->ref,
         };
     }

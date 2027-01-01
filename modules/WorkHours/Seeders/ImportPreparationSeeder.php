@@ -27,9 +27,10 @@ class ImportPreparationSeeder extends Seeder
 {
     /**
      * Bend's rules, where the made-up values of PolicySeeding differ: extra hours never carry over to another
-     * period, and one adult's extra hours cover another's shortfall in the same household.
+     * period, one adult's extra hours cover another's shortfall in the same household, and an organisation
+     * pays for every household's hours, worked or not (#448).
      */
-    private const BEND_RULES = ['wh.carry_over' => 'none', 'wh.household_offset' => 'yes'];
+    private const BEND_RULES = ['wh.carry_over' => 'none', 'wh.household_offset' => 'yes', 'wh.org_billing' => 'all_hours'];
 
     // The registry comes through the constructor, so run() takes no argument, as every seeder's does
     // (SeederGuardTest calls run() on each one; db:seed builds the seeder through the container).

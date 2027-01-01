@@ -10,7 +10,7 @@
             Not pooling
         @endif
     </p>
-    <x-help class="mt-1">When an organisation pools, a lot's shortfall is made up from the hours other households of its lots did over, and only what is left is billed.</x-help>
+    <x-help class="mt-1">When an organisation pools, the hours its households did over make up for its other households that fell short. If it pays for hours not worked, that lowers its bill. If it pays for all hours, its bill stays the same and more hours are passed on as worked, lowest lot number first.</x-help>
     @if ($mayManage)
         <div class="mt-3 flex flex-wrap gap-2">
             <x-dialog id="add-org-deal" title="Add a change to the work hours deal" trigger="Add a change" button>
