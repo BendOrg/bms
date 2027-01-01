@@ -165,6 +165,21 @@ class RegisterReader
         return $rows->pluck('contact_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
+    /**
+     * Whoever lived on a lot, in any role, or owned one on some day from $from to $to (#452).
+     *
+     * @return list<int>
+     */
+    public function livingOrOwningIds(CarbonInterface $from, CarbonInterface $to): array
+    {
+        $ids = [
+            ...array_map(fn (StayRecord $stay): int => $stay->contactId, $this->staysBetween($from, $to)),
+            ...array_map(fn (OwnershipRecord $owner): int => $owner->contactId, $this->ownershipsBetween($from, $to)),
+        ];
+
+        return array_values(array_unique($ids));
+    }
+
     /** @internal The record of a lot, for Register's own page slots; other modules read through the methods above. */
     public static function lotOf(Lot $l): LotRecord
     {

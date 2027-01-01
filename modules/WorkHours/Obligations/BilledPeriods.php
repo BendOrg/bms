@@ -139,6 +139,14 @@ class BilledPeriods
             ->first();
     }
 
+    /** The day after the last billed period, or null when none is billed: from there on the hours owed can still change. */
+    public function openFrom(): ?CarbonImmutable
+    {
+        $last = PeriodBill::query()->current()->max('period_end');
+
+        return $last === null ? null : CarbonImmutable::parse($last)->startOfDay()->addDay();
+    }
+
     /** The first billed period that overlaps the days from $from to $to (open-ended when null), or null. */
     public function billedWithin(CarbonImmutable $from, ?CarbonImmutable $to): ?PeriodBill
     {

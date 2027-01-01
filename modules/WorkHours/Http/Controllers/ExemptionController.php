@@ -9,24 +9,29 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Obligations\BilledPeriods;
 
 class ExemptionController extends Controller
 {
-    public function index(): View
+    public function index(BilledPeriods $billed, RegisterReader $register): View
     {
         Gate::authorize('view-exemptions');
 
+        // Whoever lives here or owns a lot, and those who left since the last billed period (ever, when none is billed): their hours can still change.
+        $since = $billed->openFrom() ?? CarbonImmutable::parse('1900-01-01');
+
         return view('workhours::exemptions.index', [
             'exemptions' => Exemption::query()->with('contact')->orderByRaw('withdrawn_at is not null')->orderByDesc('from_date')->orderByDesc('id')->paginate(50),
-            'people' => Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get(),
+            'people' => Contact::offerable()->people()->whereKey($register->livingOrOwningIds($since, $this->always()))->orderBy('first_name')->orderBy('last_name')->get(),
         ]);
     }
 
-    public function store(Request $request, BilledPeriods $billed): RedirectResponse
+    public function store(Request $request, BilledPeriods $billed, RegisterReader $register): RedirectResponse
     {
         Gate::authorize('manage-exemptions');
 
@@ -51,7 +56,14 @@ class ExemptionController extends Controller
             'decision_ref.max' => 'The decision reference can be at most 80 characters.',
         ]);
 
-        $bill = $billed->billedWithin(CarbonImmutable::parse($data['from']), ($data['to'] ?? null) ? CarbonImmutable::parse($data['to']) : null);
+        $from = CarbonImmutable::parse($data['from']);
+        $to = ($data['to'] ?? null) ? CarbonImmutable::parse($data['to']) : null;
+        // Somebody who had left by then owes nothing to be exempt from (#452).
+        if (! in_array((int) $data['contact_id'], $register->livingOrOwningIds($from, $to ?? $this->always()), true)) {
+            throw ValidationException::withMessages(['contact_id' => 'This person did not live here or own a lot on any of these days, so they owe no hours to be exempt from.']);
+        }
+
+        $bill = $billed->billedWithin($from, $to);
         if ($bill !== null) {
             $billed->refuse($bill, 'from', 'An exemption on these days');
         }
@@ -85,5 +97,11 @@ class ExemptionController extends Controller
         }
 
         return redirect()->route('wh.exemptions.index')->with('status', 'The exemption is withdrawn. It stays on the list, struck through.');
+    }
+
+    /** The end of an open-ended exemption, and of looking ahead for someone who is still to move in. */
+    private function always(): CarbonImmutable
+    {
+        return CarbonImmutable::parse('9999-12-31');
     }
 }

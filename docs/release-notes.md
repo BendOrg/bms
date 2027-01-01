@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Exemptions only for people who live here or own a lot (#452)
+
+An exemption now needs at least one day on which the person lived on a lot or owned one. Exemptions already recorded for somebody who had left stay on the list and change nobody's hours; withdraw them with a reason.
+
 ## What an organisation pays for work hours (#451)
 
 Under `wh.org_billing = all_hours` only an organisation with the work hours deal pays for all hours. One with nothing recorded now pays for missing hours only. If an organisation should keep paying for all hours, record the deal on its contact page, under *Work hours deal*, before the next period is billed; the same pop-up can make it exempt.
