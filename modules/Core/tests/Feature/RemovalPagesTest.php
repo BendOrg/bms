@@ -57,8 +57,9 @@ it('lets a person ask on My details, which explains what is kept and that bills 
     $this->actingAs($person)->get('/me')
         ->assertOk()
         ->assertSee('Ask Bend to remove my data')
-        ->assertSee('roll data')
-        ->assertSee('Bills come first');
+        ->assertSeeText('once you no longer live here and have handed over any role you hold')
+        ->assertSeeTextInOrder(['Straight away:', 'your log-in', 'Later:', 'your name, email and addresses', 'until all your bills are paid', 'for some years after you leave'])
+        ->assertSeeText('You can change your mind until the officers confirm the request.');
     $this->post('/me/removal')->assertRedirect();
 
     $request = RemovalRequest::query()->where('contact_id', $person->id)->firstOrFail();
