@@ -44,13 +44,8 @@ class GroupsAbilities
             if (Gate::forUser($user)->denies('manage-convened-group-members')) {
                 return false;
             }
-            $groups = new Groups;
-            if ($groups->convenes($user->id, $group)) {
-                return true;
-            }
-            $parent = $group->kind === 'team' && $group->parent_id !== null ? $groups->find((int) $group->parent_id) : null;
 
-            return $parent !== null && $parent->kind === 'focus_group' && $groups->convenes($user->id, $parent);
+            return (new Groups)->convenesOrAbove($user->id, $group);
         });
 
         Gate::define('see-members-of', function (Contact $user, Group $group) {

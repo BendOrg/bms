@@ -30,6 +30,8 @@ class TaskListController extends Controller
         $groups = $this->groups->currentInTreeOrder();
         $managed = $groups->filter(fn (Group $group) => Gate::forUser($user)->allows('manage-group-tasks', $group))->values();
 
+        $closable = $groups->filter(fn (Group $group) => Gate::forUser($user)->allows('close-wh-tasks', $group))->pluck('id');
+
         $projects = ProjectLists::open($groups, withJobs: true);
 
         // One box per head (the committee or a focus group), in tree order, with a fold inside for each of its
@@ -43,12 +45,13 @@ class TaskListController extends Controller
             $heads[$head->id] ??= ['head' => $head, 'projectCount' => 0, 'taskCount' => 0, 'groups' => []];
             $heads[$head->id]['projectCount'] += $groupProjects->count();
             $heads[$head->id]['taskCount'] += $taskCount;
-            $heads[$head->id]['groups'][] = ['group' => $group, 'own' => $group->is($head), 'projects' => $groupProjects, 'taskCount' => $taskCount, 'manages' => $managed->contains('id', $group->id)];
+            $heads[$head->id]['groups'][] = ['group' => $group, 'own' => $group->is($head), 'projects' => $groupProjects, 'taskCount' => $taskCount, 'closes' => $closable->contains($group->id)];
         }
 
         return view('workhours::tasks.index', [
             'heads' => array_values($heads),
-            'managed' => $managed,
+            'closesAny' => $closable->isNotEmpty(),
+            'canRecord' => Gate::forUser($user)->any(['record-own-hours', 'record-for-others']),
             'join' => GroupMemberships::joining($user),
             // A project hangs off a focus group or a team, never the committee itself (#371): ProjectController refuses it.
             'projectGroups' => $managed->reject(fn (Group $group) => $group->isCommittee())->values(),

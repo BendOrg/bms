@@ -14,7 +14,7 @@ use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\TaskStatus;
 
 /**
- * The closed tasks and completed projects of the groups whose tasks the viewer manages, each with a button that
+ * The closed tasks and completed projects of the groups whose tasks the viewer may close, each with a button that
  * reopens it (#452). Nobody else sees the page: an old task's name is what somebody once wrote about their own work.
  */
 class ClosedWorkController extends Controller
@@ -24,17 +24,17 @@ class ClosedWorkController extends Controller
     public function __invoke(Request $request, Groups $groups): View
     {
         $user = $request->user();
-        $managed = $groups->currentInTreeOrder()
-            ->filter(fn (Group $group): bool => Gate::forUser($user)->allows('manage-group-tasks', $group))->values();
-        abort_if($managed->isEmpty(), 403);
+        $closable = $groups->currentInTreeOrder()
+            ->filter(fn (Group $group): bool => Gate::forUser($user)->allows('close-wh-tasks', $group))->values();
+        abort_if($closable->isEmpty(), 403);
 
-        $picked = $managed->firstWhere('id', $request->integer('group'));
-        $ids = $picked !== null ? [$picked->id] : $managed->pluck('id')->all();
+        $picked = $closable->firstWhere('id', $request->integer('group'));
+        $ids = $picked !== null ? [$picked->id] : $closable->pluck('id')->all();
         $words = trim($request->string('q')->toString());
         $like = '%'.addcslashes($words, '%_\\').'%';
 
         return view('workhours::tasks.closed', [
-            'groups' => $managed,
+            'groups' => $closable,
             'picked' => $picked,
             'words' => $words,
             'projects' => Project::query()->whereIn('group_id', $ids)->whereNotNull('completed_at')->whereNull('withdrawn_at')

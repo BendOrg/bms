@@ -8,6 +8,8 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2027-01-02 | Closing and reopening a task or a project is for the group's convenor, for a team also the convenor of its focus group, and for holders of `manage-any-group-tasks` (Finance Team and Admin Team). Members still add tasks, start and rename projects, and run board jobs. This replaces "a group's members still close tasks" of #462, and who may close and reopen in the lines of #452 and #363. | #471, `close-wh-tasks` |
+| 2027-01-02 | Each open task has a button *Record hours*, which opens *Record time* with the task picked. | #470 |
 | 2027-01-02 | The GM summary is called *Period overview* and has its own entry in the Work hours menu, for every resident. The staff's page of a period is *Hours periods*, and no longer links to it. | #468 |
 | 2027-01-02 | A system admin can view BMS as a member of one access group and switch back. It only takes rights away, changes no log-in or membership, shows on every page, ends at log-out, and both steps are in the audit trail. What is saved meanwhile is real, under their own name. | #469 |
 | 2027-01-02 | Invoices for work hours are written from *Work hours billing*: each payer once, with all their lots and one total, and below them what an organisation may invoice Bend for hours worked. It has its own permission, for the Finance Team and the Admin Team. An amount in the alternative currency shows `*` instead of `$` wherever a bill is shown, and is never added to dollars. | #467 |

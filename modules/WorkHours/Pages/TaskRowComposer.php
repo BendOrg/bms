@@ -23,15 +23,18 @@ class TaskRowComposer
         $task = $data['task'];
         $user = $this->request->user();
         $group = $task->project->getAttribute('group');
-        $managesGroup = $data['canManage'] ?? ($user !== null && Gate::forUser($user)->allows('manage-group-tasks', $group));
+        $closesGroup = $data['canClose'] ?? ($user !== null && Gate::forUser($user)->allows('close-wh-tasks', $group));
+        $open = $task->status === TaskStatus::Listed && $task->getAttribute('withdrawn_at') === null;
 
         $view->with([
             'group' => $group,
-            'manage' => $managesGroup && $task->status === TaskStatus::Listed && $task->getAttribute('withdrawn_at') === null,
+            // Opens Record time with this task picked (#470).
+            'record' => $user !== null && $open && Gate::forUser($user)->any(['record-own-hours', 'record-for-others']),
+            'close' => $closesGroup && $open,
             // Closed by mistake a moment ago: the row itself takes it back (#452).
-            'reopen' => $managesGroup && $task->status === TaskStatus::Closed && $task->getAttribute('withdrawn_at') === null,
+            'reopen' => $closesGroup && $task->status === TaskStatus::Closed && $task->getAttribute('withdrawn_at') === null,
             // Declining drops the hours on the task, so it is an officer's step (#462).
-            'decline' => $user !== null && $task->status === TaskStatus::Listed && $task->getAttribute('withdrawn_at') === null && Gate::forUser($user)->allows('review-tasks'),
+            'decline' => $user !== null && $open && Gate::forUser($user)->allows('review-tasks'),
             'state' => self::state($task),
         ]);
     }

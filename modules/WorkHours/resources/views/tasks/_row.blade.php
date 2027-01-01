@@ -1,5 +1,5 @@
-{{-- One task in its project's list; htmx swaps the row in place. The list passes $canManage, worked out once per group;
-     TaskRowComposer works out $manage, $reopen, $decline and $state. --}}
+{{-- One task in its project's list; htmx swaps the row in place. The list passes $canClose, worked out once per group;
+     TaskRowComposer works out $record, $close, $reopen, $decline and $state. --}}
 <tr id="task-{{ $task->id }}">
     <td>
         <span class="font-semibold">{{ $task->name }}</span>
@@ -17,10 +17,13 @@
             <x-badge kind="signed">Open</x-badge>
         @endif
     </td>
-    @if ($manage || $reopen || $decline)
+    @if ($record || $close || $reopen || $decline)
         <td>
-            @if ($manage || $decline)
+            @if ($record || $close || $decline)
                 <div class="flex flex-wrap items-start gap-2">
+                    @if ($record)
+                        <x-button variant="secondary" size="sm" class="max-sm:whitespace-normal" :href="route('wh.record', ['task' => $task->id], false)">Record hours<span class="sr-only"> on {{ $task->name }}</span></x-button>
+                    @endif
                     @if ($decline)
                         {{-- The reason is asked for in a pop-up, so the row stays two buttons (#383). The form inside still
                              swaps the row it sits in, which takes the pop-up with it. --}}
@@ -38,7 +41,7 @@
                             </form>
                         </x-dialog>
                     @endif
-                    @if ($manage)
+                    @if ($close)
                         {{-- Closing takes the task off every list, so a pop-up says so first (#452). --}}
                         <x-dialog id="close-task-{{ $task->id }}" title="Close “{{ $task->name }}”?" trigger="Close" button>
                             <form method="POST" action="{{ route('wh.tasks.close', $task->id, false) }}" class="flex flex-col gap-3" hx-post="{{ route('wh.tasks.close', $task->id, false) }}" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">

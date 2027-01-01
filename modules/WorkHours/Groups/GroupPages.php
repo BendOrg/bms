@@ -28,6 +28,9 @@ final class GroupPages
                 'group' => $group,
                 'projects' => ProjectLists::open(collect([$group]), withJobs: true)->get($group->id, collect()),
                 'managesGroup' => Gate::allows('manage-group-tasks', $group),
+                'closesGroup' => Gate::allows('close-wh-tasks', $group),
+                'canRecord' => Gate::any(['record-own-hours', 'record-for-others']),
+                'canDecline' => Gate::allows('review-tasks'),
                 'canAdd' => $user !== null && $user->withdrawn_at === null && Gate::allows('add-task'),
             ];
         });

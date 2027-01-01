@@ -24,8 +24,8 @@ class WorkHoursAbilities
             new AbilityDefinition('record-for-others', WorkHoursServiceProvider::KEY, 'Record hours for others', 'Record hours that someone else worked.', true),
             new AbilityDefinition('add-task', WorkHoursServiceProvider::KEY, 'Add tasks', 'Add a task to a group\'s project.', true, selfService: true),
             new AbilityDefinition('use-board', WorkHoursServiceProvider::KEY, 'Use the job board', 'Post, take, give back and claim jobs on the job board.', true, selfService: true),
-            new AbilityDefinition('manage-any-group-tasks', WorkHoursServiceProvider::KEY, 'Manage every group\'s tasks', 'Close and reopen tasks, and run projects and board jobs, for any group.', true),
-            new AbilityDefinition('manage-wh-member-tasks', WorkHoursServiceProvider::KEY, 'Manage tasks of groups one belongs to', 'Close and reopen tasks, and run projects and board jobs, for a group one is a current member of.', true, selfService: true),
+            new AbilityDefinition('manage-any-group-tasks', WorkHoursServiceProvider::KEY, 'Manage every group\'s tasks', 'Run projects and board jobs, and close and reopen tasks and projects, for any group.', true),
+            new AbilityDefinition('manage-wh-member-tasks', WorkHoursServiceProvider::KEY, 'Manage tasks of groups one belongs to', 'Run projects and board jobs for a group one is a current member of. Its convenor, or for a team also the convenor of its focus group, closes and reopens its tasks and projects.', true, selfService: true),
             new AbilityDefinition('review-tasks', WorkHoursServiceProvider::KEY, 'Decline tasks', 'Decline any group\'s task, so its hours no longer count, and put a declined task back.', true),
             new AbilityDefinition('view-any-board-photo', WorkHoursServiceProvider::KEY, 'See every board photo', 'See the photo sent with any claimed board job.', false),
             new AbilityDefinition('view-wh-periods', WorkHoursServiceProvider::KEY, 'See hours periods', 'See each period\'s hours, the shortfall list and possible doubles.', false),
@@ -42,6 +42,7 @@ class WorkHoursAbilities
             new AbilityDefinition('withdraw-any-entry', WorkHoursServiceProvider::KEY, 'Withdraw any entry', 'Withdraw an entry from a paper sheet or the job board, or one of a person who cannot log in to answer for it, whenever it was worked.', true),
             new AbilityDefinition('move-wh-entries', WorkHoursServiceProvider::KEY, 'Move entries to another task', 'Move anyone\'s entry to another open task, in a period that is not billed.', true, requires: ['view-wh-periods']),
             new AbilityDefinition('manage-group-tasks', WorkHoursServiceProvider::KEY, 'Manage a group\'s tasks', 'Every group\'s tasks, or those of a current group one is a member of.', true, objectRule: true),
+            new AbilityDefinition('close-wh-tasks', WorkHoursServiceProvider::KEY, 'Close a group\'s tasks and projects', 'Every group\'s, or those of a current group one convenes or, for a team, whose focus group one convenes.', true, objectRule: true),
             new AbilityDefinition('withdraw-entry', WorkHoursServiceProvider::KEY, 'Withdraw an entry', 'An entry from paper, the job board or a person who cannot log in, one\'s own online entry while its date can still be recorded, or one\'s own entry that an officer asked about.', true, objectRule: true),
             new AbilityDefinition('answer-wh-entry', WorkHoursServiceProvider::KEY, 'Answer for an entry', 'The person who did the work, or a carer when they cannot log in, while an officer\'s question about it is open.', true, objectRule: true),
             new AbilityDefinition('correct-wh-entry', WorkHoursServiceProvider::KEY, 'Edit an entry', 'One\'s own online entry while its date can still be recorded, whoever may answer for it, or an officer for a person who cannot log in. Never a job-board claim.', true, objectRule: true),
@@ -61,6 +62,19 @@ class WorkHoursAbilities
             }
 
             return self::isMember($user, $group);
+        });
+
+        // Closing and reopening tasks and projects is not for every member (#471): the group's convenor, for a team also
+        // the convenor of its focus group, and whoever manages every group's tasks.
+        Gate::define('close-wh-tasks', function (Contact $user, Group $group) {
+            if (Gate::forUser($user)->allows('manage-any-group-tasks')) {
+                return true;
+            }
+            if ($group->withdrawn_at !== null || $user->withdrawn_at !== null || Gate::forUser($user)->denies('manage-wh-member-tasks')) {
+                return false;
+            }
+
+            return self::groups()->convenesOrAbove($user->id, $group);
         });
 
         // Answering an officer's question about an entry (#452): the person who did the work, or a carer when they

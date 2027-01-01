@@ -8,7 +8,7 @@
         <x-flash kind="error">Nothing is saved yet. Look at the {{ count($lines) === 1 ? 'line' : 'lines' }} marked below, then record the hours again.</x-flash>
     @endif
 
-    <x-help class="mb-4 max-w-3xl">Pick the task, then add a line for each day you worked on it. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. You can record on any group's task. If you're not in the group yet, that makes you a member from that day.@if ($projectGroups->isNotEmpty()) Is the project missing? Add it first.@else Is the project missing? <x-link href="{{ route('groups.index', [], false) }}">Join the group</x-link>, and you can add it here.@endif</x-help>
+    <x-help class="mb-4 max-w-3xl">Pick the task, then add a line for each day you worked on it. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. You can record on any group's task. If you're not in the group yet, that makes you a member from that day.@if ($projectGroups->isNotEmpty()) Is the project missing? Add it first.@else Is the project missing? <x-link href="{{ route('groups.index', [], false) }}">Join the group</x-link> to add it here.@endif</x-help>
     @if ($projectGroups->isNotEmpty())
         <div class="mb-4">@include('workhours::tasks._add-project', ['back' => 'record'])</div>
     @endif
@@ -25,7 +25,7 @@
                             <optgroup label="{{ $group->label() }}">
                                 @foreach ($projects->get($group->id, collect()) as $project)
                                     @foreach ($project->tasks as $task)
-                                        <option value="{{ $task->id }}" data-steps="{{ $taskSteps[$task->id] }}" @selected((string) old('task_id') === (string) $task->id)>{{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
+                                        <option value="{{ $task->id }}" data-steps="{{ $taskSteps[$task->id] }}" @selected($pickedTask === (string) $task->id)>{{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
                                     @endforeach
                                 @endforeach
                             </optgroup>

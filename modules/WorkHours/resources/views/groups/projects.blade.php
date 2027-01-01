@@ -1,9 +1,10 @@
 {{-- Slot groups.group: the group's open projects and their open tasks, as on Task lists (#417). Whoever may manage
-     the group's tasks adds, renames and completes projects here; the forms send back=group to come back to this page. --}}
+     the group's tasks adds and renames projects here, and whoever may close its tasks completes them; the forms send back=group to come back to this page. --}}
 <x-card class="mb-6 max-w-3xl" id="projects">
     <x-section-heading id="projects-heading">Projects</x-section-heading>
-    @if ($managesGroup)
+    @if ($managesGroup || $closesGroup)
         <div class="mb-3 flex flex-wrap gap-2">
+            @if ($managesGroup)
             <x-dialog id="add-project" title="Add a project to {{ $group->name }}" trigger="Add a project" button>
                 <form method="POST" action="{{ route('wh.projects.store', [], false) }}" class="flex flex-col gap-3">
                     @csrf
@@ -17,7 +18,10 @@
                     </x-form-actions>
                 </form>
             </x-dialog>
-            <x-button variant="secondary" size="sm" :href="route('wh.tasks.closed', ['group' => $group->id], false)">Closed tasks and projects</x-button>
+            @endif
+            @if ($closesGroup)
+                <x-button variant="secondary" size="sm" :href="route('wh.tasks.closed', ['group' => $group->id], false)">Closed tasks and projects</x-button>
+            @endif
         </div>
     @endif
 
@@ -54,6 +58,8 @@
                                 </x-form-actions>
                             </form>
                         </x-dialog>
+                    @endif
+                    @if ($closesGroup)
                         {{-- Completing hides the project and its tasks everywhere, so a pop-up says so first (#452). --}}
                         <x-dialog id="complete-project-{{ $project->id }}" title="Complete “{{ $project->name }}”?" trigger="Complete the project" button>
                             <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}" class="flex flex-col gap-3">
@@ -75,14 +81,14 @@
             @else
                 <x-table labelledby="project-{{ $project->id }}-heading">
                     <thead>
-                        <tr><th>Task</th><th>Status</th>@if ($managesGroup)<th>Review</th>@endif</tr>
+                        <tr><th>Task</th><th>Status</th>@if ($canRecord || $closesGroup || $canDecline)<th></th>@endif</tr>
                     </thead>
                     <tbody>
                         @foreach ($project->tasks as $task)
-                            @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $group)), 'row' => 'task', 'error' => null, 'canManage' => $managesGroup])
+                            @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $group)), 'row' => 'task', 'error' => null, 'canClose' => $closesGroup])
                         @endforeach
                         @foreach ($project->boardTasks as $task)
-                            @include('workhours::tasks._job', ['task' => $task, 'manages' => $managesGroup])
+                            @include('workhours::tasks._job', ['task' => $task, 'actions' => $canRecord || $closesGroup || $canDecline])
                         @endforeach
                     </tbody>
                 </x-table>

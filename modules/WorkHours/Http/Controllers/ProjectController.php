@@ -38,7 +38,7 @@ class ProjectController extends Controller
 
     public function complete(Request $request, Project $project): RedirectResponse
     {
-        Gate::authorize('manage-group-tasks', $project->group);
+        Gate::authorize('close-wh-tasks', $project->group);
 
         if ($project->withdrawn_at !== null) {
             throw ValidationException::withMessages(['project' => 'This project is withdrawn.']);
@@ -56,7 +56,7 @@ class ProjectController extends Controller
     /** Puts a completed project back on the lists, with the tasks that were open when it was completed (#452). */
     public function reopen(Request $request, Project $project): RedirectResponse
     {
-        Gate::authorize('manage-group-tasks', $project->group);
+        Gate::authorize('close-wh-tasks', $project->group);
 
         if ($project->completed_at === null || $project->withdrawn_at !== null) {
             throw ValidationException::withMessages(['project' => 'Only a completed project can be reopened.']);

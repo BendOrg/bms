@@ -3,14 +3,16 @@
 @section('content')
     <x-page-heading>Task lists</x-page-heading>
 
-    <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Join any group you like: its members start projects and close tasks that are done. Anyone can add a task and record hours on it at once. Nobody has to approve anything. @canany(['record-own-hours', 'record-for-others']) <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a>@endcanany</x-help>
+    <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Join any group you like: its members start projects, and its convenor closes tasks that are done. Anyone can add a task and record hours on it at once. Nobody has to approve anything. @canany(['record-own-hours', 'record-for-others']) <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a>@endcanany</x-help>
 
-    @if ($managed->isNotEmpty())
+    @if ($projectGroups->isNotEmpty() || $closesAny)
         <div class="mb-4 flex flex-wrap gap-2">
             @if ($projectGroups->isNotEmpty())
                 @include('workhours::tasks._add-project')
             @endif
-            <x-button variant="secondary" size="sm" :href="route('wh.tasks.closed', [], false)">Closed tasks and projects</x-button>
+            @if ($closesAny)
+                <x-button variant="secondary" size="sm" :href="route('wh.tasks.closed', [], false)">Closed tasks and projects</x-button>
+            @endif
         </div>
     @endif
 
@@ -58,14 +60,14 @@
                         @else
                             <x-table labelledby="project-{{ $project->id }}-heading">
                                 <thead>
-                                    <tr><th>Task</th><th>Status</th>@if ($part['manages'] || $canDecline)<th></th>@endif</tr>
+                                    <tr><th>Task</th><th>Status</th>@if ($canRecord || $part['closes'] || $canDecline)<th></th>@endif</tr>
                                 </thead>
                                 <tbody>
                                     @foreach ($project->tasks as $task)
-                                        @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $part['group'])), 'error' => null, 'canManage' => $part['manages']])
+                                        @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $part['group'])), 'error' => null, 'canClose' => $part['closes']])
                                     @endforeach
                                     @foreach ($project->boardTasks as $task)
-                                        @include('workhours::tasks._job', ['task' => $task, 'manages' => $part['manages'] || $canDecline])
+                                        @include('workhours::tasks._job', ['task' => $task, 'actions' => $canRecord || $part['closes'] || $canDecline])
                                     @endforeach
                                 </tbody>
                             </x-table>

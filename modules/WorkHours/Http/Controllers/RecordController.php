@@ -90,6 +90,10 @@ class RecordController extends Controller
         }
         // After a refused save the steps come back to what was picked, a new task included.
         $picked = old('task_id') === 'new' && old('project_id') ? 'new:'.old('project_id') : (string) old('task_id', '');
+        // "Record hours" beside a task brings it along (#470). One that takes no hours is not on the list, so nothing is picked.
+        if (! $request->session()->hasOldInput() && isset($taskSteps[$request->integer('task')])) {
+            $picked = (string) $request->integer('task');
+        }
 
         return view('workhours::record', [
             'taskSteps' => $taskSteps,

@@ -1,4 +1,4 @@
-{{-- One job of the job board in its project's list (#445): shown, not managed, here. $task has its boardJob; $manages: the table has a Review column. --}}
+{{-- One job of the job board in its project's list (#445): shown, not managed, here. $task has its boardJob; $actions: the table has a column of buttons. --}}
 <tr>
     <td>
         <span class="font-semibold">{{ $task->name }}</span>
@@ -13,5 +13,5 @@
             <span class="mt-1 block"><x-button variant="secondary" size="sm" href="{{ route('wh.board.index', [], false) }}{{ $task->boardJob->isTaken() ? '' : '#job-'.$task->boardJob->id }}">Job board</x-button></span>
         @endcan
     </td>
-    @if ($manages)<td></td>@endif
+    @if ($actions)<td></td>@endif
 </tr>

@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Record hours beside a task, and who closes tasks (#470, #471)
+
+Nothing needs doing by hand. A group without a convenor has nobody of its own to close its tasks: the Finance Team or the Admin Team does it, or someone is made its convenor.
+
 ## Period overview for every resident, and viewing BMS as an access group (#468, #469)
 
 The *GM summary* is now *Period overview*, in the Work hours menu. Residents see it once "See the period overview" is ticked for them, as the section on #466 says. System admins have a new button *View as* beside their name. Nothing else needs doing by hand.
