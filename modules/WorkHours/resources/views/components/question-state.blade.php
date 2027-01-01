@@ -4,6 +4,6 @@
     <x-badge kind="warn">In question</x-badge>
     <span class="block">{{ $question->askedBy->name }} asked @date($question->created_at): {{ $question->question }}</span>
 @else
-    <x-badge>{{ $question->replacement_entry_id === $entry->id ? 'Corrected' : 'Answered' }}</x-badge>
-    <span class="block">{{ $question->answeredBy->name }} {{ $question->replacement_entry_id === $entry->id ? 'corrected it' : 'says it is right' }}, @date($question->answered_at){{ $question->answer === null ? '.' : ': '.$question->answer }}</span>
+    <x-badge>{{ $question->replacement_entry_id === $entry->id ? 'Edited' : 'Answered' }}</x-badge>
+    <span class="block">{{ $question->answeredBy->name }} {{ $question->replacement_entry_id === $entry->id ? 'edited it' : 'says it is right' }}, @date($question->answered_at){{ $question->answer === null ? '.' : ': '.$question->answer }}</span>
 @endif

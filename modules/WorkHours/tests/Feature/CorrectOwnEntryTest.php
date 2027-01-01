@@ -47,13 +47,14 @@ it('corrects an entry from Record time without a reason, and keeps the old one w
 
     $html = $this->actingAs($this->me)->get('/work-hours/record')->assertOk()->getContent();
     expect($html)->toContain('data-dialog-open="correct-entry-'.$entry->id.'"')
+        ->toContain('Edit the entry')->not->toContain('Correct')
         // Withdraw comes last (#385).
         ->and(strpos($html, 'data-dialog-open="correct-entry-'))->toBeLessThan(strpos($html, 'data-dialog-open="withdraw-'));
 
     slipSave($this->me, $entry)->assertRedirect('/work-hours/record')->assertSessionHasNoErrors();
 
     $new = Entry::query()->whereNull('withdrawn_at')->sole();
-    expect($entry->fresh()->withdrawal_reason)->toBe('Corrected')
+    expect($entry->fresh()->withdrawal_reason)->toBe('Edited')
         ->and($new->hours)->toBe(2.0)->and($new->task_id)->toBe($this->task->id)->and($new->note)->toBe('Made-up note');
 });
 

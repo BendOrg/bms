@@ -152,7 +152,7 @@ it('corrects an entry by withdrawing it and recording the right one, after the c
 
     $new = Entry::query()->latest('id')->first();
     $question = EntryQuestion::query()->sole();
-    expect($a->fresh()->withdrawal_reason)->toBe('Corrected: Made-up: it was Thursday')
+    expect($a->fresh()->withdrawal_reason)->toBe('Edited: Made-up: it was Thursday')
         ->and($a->fresh()->hours)->toBe(2.0)
         ->and($new->id)->toBeGreaterThan($b->id)
         ->and($new->hours)->toBe(1.5)->and($new->work_date->toDateString())->toBe('2027-01-14')
@@ -166,7 +166,7 @@ it('shows officers that a line which is still a double was corrected', function 
     eqAsk($officer, $a);
     $this->actingAs($person)->post("/work-hours/entries/{$a->id}/correct", ['work_date' => '2027-01-15', 'hours' => '1', 'reason' => 'Made-up: less time'])->assertSessionHasNoErrors();
 
-    $this->actingAs($officer)->get(EQ_DOUBLES)->assertSee('Madeup Twice corrected it, 20 Jan 2027: Made-up: less time');
+    $this->actingAs($officer)->get(EQ_DOUBLES)->assertSee('Madeup Twice edited it, 20 Jan 2027: Made-up: less time');
 });
 
 it('refuses a correction that changes nothing, leaves the period or is ahead, and keeps the entry', function (array $input, string $field) {

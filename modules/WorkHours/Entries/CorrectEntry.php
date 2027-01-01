@@ -54,7 +54,7 @@ final class CorrectEntry
             }
             $bill = $this->billed->billedForEntry($old);
             if ($bill !== null) {
-                $this->billed->refuse($bill, 'reason', 'Correcting this entry');
+                $this->billed->refuse($bill, 'reason', 'Editing this entry');
             }
 
             $was = CarbonImmutable::parse((string) $old->getAttribute('work_date'))->startOfDay();
@@ -66,7 +66,7 @@ final class CorrectEntry
             }
             $this->checkDay($by, $old, $was, $date, $ownSlip && $old->getRawOriginal('count_in_period') === null);
 
-            $old->withdraw($reason === null || $reason === '' ? 'Corrected' : 'Corrected: '.$reason);
+            $old->withdraw($reason === null || $reason === '' ? 'Edited' : 'Edited: '.$reason);
 
             // With the old line gone, the day may not go over its maximum; fewer hours on the same day always may.
             if (! $date->equalTo($was) || $hours->greaterThan($old->hoursValue())) {

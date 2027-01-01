@@ -2,7 +2,7 @@
      has its worker loaded. `reason`: ask what was wrong, as an answer to an officer; one's own slip needs none. `back`:
      'record' returns to Record time. --}}
 @props(['entry', 'reason' => true, 'back' => null])
-<x-dialog id="correct-entry-{{ $entry->id }}" title="{{ $reason ? 'Correct the entry of '.$entry->worker->name : 'Correct the entry' }}" trigger="{{ $reason ? 'Correct it' : 'Correct' }}" button>
+<x-dialog id="correct-entry-{{ $entry->id }}" title="{{ $reason ? 'Edit the entry of '.$entry->worker->name : 'Edit the entry' }}" trigger="{{ 'Edit' }}" button>
     <form method="POST" action="{{ route('wh.entries.correct', $entry->id, false) }}" class="flex flex-col gap-3">
         @csrf
         <input type="hidden" name="dialog" value="correct-entry-{{ $entry->id }}">
@@ -15,7 +15,7 @@
         @if ($reason)<x-field name="reason" personal-note label="What was wrong" required maxlength="200" full :returned="old('dialog') === 'correct-entry-'.$entry->id" />@endif
         <x-help>The old entry stays on the list, struck through, and this one takes its place. {{ $reason ? 'If the task is wrong, say that it is right and add which task it belongs to: an officer can move it.' : 'Is the task wrong? Withdraw the entry and record it again on the right one.' }}</x-help>
         <x-form-actions>
-            <x-button size="sm">Save the correction</x-button>
+            <x-button size="sm">Save the changes</x-button>
             <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
         </x-form-actions>
     </form>
