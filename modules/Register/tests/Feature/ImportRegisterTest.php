@@ -452,7 +452,7 @@ it('warns about is_chl households and lots with several current owners', functio
     $warnings = irgCheck()->warnings();
 
     expect($warnings)->toContain('lots.csv lot 1 (id 1) has 2 current owners: the longest-standing (the lowest id on a tie) will receive the invoices.')
-        ->toContain('households.csv household 3 (id 4) on lot 3 is marked is_chl: set it up as an organisation lot by hand.')
+        ->toContain('households.csv household 3 (id 4) on lot 3 is marked is_chl, but nobody owns the lot today who could be an organisation: set it up as an organisation lot by hand.')
         ->not->toContain('lots.csv lot 2 (id 2) has 2 current owners: the longest-standing (the lowest id on a tie) will receive the invoices.');
 });
 
@@ -491,4 +491,45 @@ it('an imported resident can ask for a password link with their email in another
 
     expect($anna->fresh()->password)->not->toBeNull()
         ->and($anna->fresh()->password_set_at)->not->toBeNull();
+});
+
+describe('the owner of lots marked is_chl (#449)', function () {
+    beforeEach(function () {
+        // Dan, who owns lot 3, never lived anywhere, and has an email that would bring a log-in.
+        $this->edits = [
+            'occupants' => fn (array $rows) => array_values(array_filter($rows, fn (array $r) => $r['user_id'] !== '4')),
+            'people' => fn (array $rows) => array_map(fn (array $r) => $r['id'] === '4' ? ['first_name' => 'Made-up Housing', 'last_name' => null, 'email' => 'housing@example.test'] + $r : $r, $rows),
+        ];
+    });
+
+    it('comes in as an organisation with no log-in, and keeps its email', function () {
+        [$run, $report] = irgWrite($this->edits);
+
+        $owner = $run->find('user', 4)->fresh();
+        expect($owner->organisation_name)->toBe('Made-up Housing')
+            ->and([$owner->first_name, $owner->last_name])->toBe([null, null])
+            ->and($owner->email)->toBe('housing@example.test')
+            ->and($owner->login)->toBe(LoginKind::None)
+            ->and($owner->accessGroups()->count())->toBe(0)
+            ->and(LotOwner::query()->where('contact_id', $owner->id)->sole()->receives_invoice)->toBeTrue()
+            ->and($report->counts())->toMatchArray(['organisations' => 1]);
+    });
+
+    it('is announced by the check', function () {
+        expect(irgCheck($this->edits)->warnings())
+            ->toContain('people.csv user 4 owns what is marked is_chl (lot 3): imported as an organisation, with no log-in. Name the person Bend writes to on its contact page.');
+    });
+
+    it('stays a person when they lived on a lot', function () {
+        [$run] = irgWrite();
+
+        expect($run->find('user', 4)->fresh()->isOrganisation())->toBeFalse();
+    });
+
+    it('stays a person when they have a log-in already, such as the one running the import', function () {
+        $admin = Contact::factory()->systemAdmin()->create(['email' => 'housing@example.test']);
+        irgWrite($this->edits, $admin);
+
+        expect($admin->fresh()->isOrganisation())->toBeFalse()->and($admin->fresh()->login)->toBe(LoginKind::SystemAdmin);
+    });
 });

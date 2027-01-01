@@ -113,6 +113,11 @@ final class WorkHoursSettings
                 return 'The period starts must be distinct months, evenly spaced by the period length: 6 months with 1,7; 3 months with 1,4,7,10; 12 months with 1.';
             }
 
+            // Bend would hand out the value of hours it was never paid for (#449).
+            if (trim((string) ($values['wh.org_billing'] ?? '')) === OrgBilling::Shortfall->value && trim((string) ($values['wh.org_passon'] ?? '')) === OrgPassOn::Worked->value) {
+                return 'An organisation that pays only for hours not worked brings in nothing for the hours worked, so those cannot be passed on. Bill organisations for all hours, or pass on "received" or "none".';
+            }
+
             // A stored period keeps the version it was minted with, so a version may only start after the latest one.
             $latest = app(LatestPeriodStart::class)();
             if ($latest !== null && $inEffectFrom <= $latest) {

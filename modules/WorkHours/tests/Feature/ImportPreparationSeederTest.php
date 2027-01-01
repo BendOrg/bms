@@ -7,6 +7,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
+use Modules\WorkHours\Models\WhPeriod;
 use Modules\WorkHours\Seeders\ImportPreparationSeeder;
 
 beforeEach(function () {
@@ -74,7 +75,7 @@ test('makes every starter group on staging, where reviewers are put in them', fu
     )->and(Contact::query()->count())->toBe(1);
 });
 
-test('sets Bend\'s rules: no carry-over, hours offset within a household, and organisations paying for all hours', function () {
+test('sets Bend\'s rules: no carry-over, hours offset within a household, and organisations paying for all hours when nothing is billed', function () {
     ipsPeriods();
 
     app(ImportPreparationSeeder::class)->run();
@@ -104,4 +105,19 @@ test('refuses production', function () {
 
     expect(fn () => app(ImportPreparationSeeder::class)->run())->toThrow(RuntimeException::class, 'production');
     expect(Contact::query()->count())->toBe(0);
+});
+
+test('gives the Work Contributions Policy a version for each rate of the old BMS, and one from the oldest open period (#449)', function () {
+    ipsWritePeriods("id,d_start,d_end,is_closed,sapphs_per_hour\n1,2016-07-01,2016-12-31,1,20.00\n2,2017-01-01,2017-06-30,1,20.00\n3,2017-07-01,2017-12-31,1,25.50\n4,2018-01-01,2018-06-30,1,25.50\n5,2018-07-01,2018-12-31,0,25.50\n6,2019-01-01,2019-06-30,0,25.50\n");
+
+    app(ImportPreparationSeeder::class)->run();
+
+    $versions = Policy::query()->where('key', 'work-contributions')->sole()->versions()->orderBy('number')->get();
+    expect($versions->map(fn (PolicyVersion $v): array => [$v->number, $v->in_effect_from->toDateString(), $v->values()['wh.rate_per_hour'], $v->values()['wh.org_billing'], $v->values()['wh.org_passon'], $v->values()['wh.household_offset']])->all())->toBe([
+        [1, '2016-07-01', '20', 'shortfall', 'none', 'yes'],
+        [2, '2017-07-01', '25.5', 'shortfall', 'none', 'yes'],
+        [3, '2018-07-01', '25.5', 'all_hours', 'worked', 'yes'],
+    ])->and(PolicyVersion::query()->count())->toBe(Policy::query()->count() + 2)
+        // Nothing may store a period yet: it would keep the version in force then.
+        ->and(WhPeriod::query()->count())->toBe(0);
 });

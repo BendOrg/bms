@@ -21,6 +21,7 @@ use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
+use Modules\WorkHours\Obligations\OrgDeals;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodTooFarAhead;
@@ -49,6 +50,9 @@ class WorkHoursImporter implements OldBmsImporter
 
     private const DECISION = 'Old BMS';
 
+    /** The decision behind an imported organisation's work hours deal (#449). */
+    private const DEAL_DECISION = 'Owner\'s ruling, 1 January 2027 (#449)';
+
     private const NOTE_LENGTH = 255;
 
     /** What wh_entries.hours (DECIMAL(5,2)) holds. */
@@ -59,6 +63,7 @@ class WorkHoursImporter implements OldBmsImporter
         private readonly PeriodCalendar $calendar,
         private readonly PolicySettings $settings,
         private readonly BilledPeriods $billed,
+        private readonly OrgDeals $deals,
     ) {}
 
     public function check(OldBmsData $data, ImportReport $report): void
@@ -154,10 +159,42 @@ class WorkHoursImporter implements OldBmsImporter
         });
 
         // After every entry is in: each mark stores the figures as they are now, in its own transaction.
-        foreach ($this->toMark($this->oldPeriods($data, new ImportReport), new ImportReport) as $period) {
+        $old = $this->oldPeriods($data, new ImportReport);
+        $marked = $this->toMark($old, new ImportReport);
+        foreach ($marked as $period) {
             $this->billed->markWithLiveFigures($run->by, $period);
             $report->made('periods marked billed', 1);
         }
+        $this->recordDeals($data, $report, $run, ClosedPeriods::oldestOpenDay($marked) ?? $this->firstDay($old));
+    }
+
+    /**
+     * Each organisation the register's importer made shares its households' hours from the oldest open period on (#449).
+     * After the marks: a deal cannot start in a billed period.
+     */
+    private function recordDeals(OldBmsData $data, ImportReport $report, ImportRun $run, ?CarbonImmutable $from): void
+    {
+        $organisations = [];
+        foreach ($data->rows('lot_owners') as $row) {
+            $contact = $run->find('user', (int) $row['user_id']);
+            if ($contact instanceof Contact && $contact->isOrganisation()) {
+                $organisations[$contact->id] = $contact;
+            }
+        }
+        foreach ($from === null ? [] : $organisations as $organisation) {
+            $this->deals->add($run->by, $organisation, $from, true, self::DEAL_DECISION, null);
+            $report->made('work hours deals', 1);
+        }
+    }
+
+    /**
+     * The first day of the new period that holds the earliest old one.
+     *
+     * @param  array<string, array{start:string,end:string,closed:bool,monthly:?string}>  $old
+     */
+    private function firstDay(array $old): ?CarbonImmutable
+    {
+        return $old === [] ? null : $this->calendar->containing(min(array_column($old, 'start')))->start;
     }
 
     /** The occupants' columns work hours needs; a missing file or another column is the register's to report. */

@@ -13,6 +13,7 @@ use Modules\Register\Import\RegisterImporter;
 use Modules\WorkHours\Import\WorkHoursImporter;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
@@ -500,4 +501,25 @@ it('an entry of a group user, which the import leaves out, is a problem', functi
 
     expect($problems)->toContain('work_entries.csv entry 1 names group user 6, which the import leaves out (in the old BMS it was an access group).')
         ->toContain('work_entries.csv entry 2 names attributed group user 6, which the import leaves out (in the old BMS it was an access group).');
+});
+
+it('records the work hours deal of an imported organisation from the first day after the last billed period (#449)', function () {
+    iwhRules();
+    [$run, $report] = iwhWrite([
+        'occupants' => fn (array $rows) => array_values(array_filter($rows, fn (array $r) => $r['user_id'] !== '4')),
+    ]);
+
+    $deal = OrgDeal::query()->sole();
+    expect($deal->contact_id)->toBe($run->find('user', 4)->id)
+        ->and($deal->from_date->toDateString())->toBe('2017-07-01')
+        ->and($deal->pools)->toBeTrue()
+        ->and($deal->created_by)->toBe($run->by->id)
+        ->and($report->counts())->toMatchArray(['work hours deals' => 1]);
+});
+
+it('records no deal when no owner came in as an organisation (#449)', function () {
+    iwhRules();
+    iwhWrite();
+
+    expect(OrgDeal::query()->count())->toBe(0);
 });

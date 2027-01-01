@@ -2,6 +2,12 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## The import sets up the organisation, its deal and the policy versions (#449)
+
+Run again, the import makes the owner of the lots marked `is_chl` an organisation, records its work hours deal from the oldest open period, and prepares a version of the Work Contributions Policy for each rate per hour of the old BMS and one from the oldest open period. The release changes nothing that is imported already. What a new import wipes is listed under "Old descriptions become finished tasks".
+
+The policy form now refuses a draft in which an organisation pays only for hours not worked while the hours worked are passed on. A version already in force with that pair keeps working.
+
 ## Who did what, by household and by person (#444)
 
 *Hours periods* has a new button, *Tasks by household*: each household's tasks in the period, who did them, and one person's entries. It needs the new ability `view-wh-households` (See who did what). A new site gives it to the Finance Team and the Admin Team. A deploy does not change the groups of a site that already exists, so there a system admin ticks it on the *Access groups* page for each group that should have it; the group needs `view-wh-periods` too.

@@ -47,14 +47,31 @@ final class PolicySeeding
     {
         SeedGuard::refuseProduction();
 
+        self::accept($policyKey, $values, $from, onlyAsFirst: true);
+    }
+
+    /**
+     * Accepts one more made-up version after the policy's latest, in effect from a later day.
+     *
+     * @param  array<string, string>  $values
+     */
+    public static function acceptNext(string $policyKey, array $values, string $from): void
+    {
+        SeedGuard::refuseProduction();
+        self::accept($policyKey, $values, $from, onlyAsFirst: false);
+    }
+
+    /** @param array<string, string> $values */
+    private static function accept(string $policyKey, array $values, string $from, bool $onlyAsFirst): void
+    {
         $policy = app(PolicyRegistry::class)->row($policyKey);
-        if ($policy->versions()->exists()) {
+        if ($onlyAsFirst && $policy->versions()->exists()) {
             return;
         }
 
         $version = new PolicyVersion;
         $version->policy_id = $policy->id;
-        $version->number = 1;
+        $version->number = (int) $policy->versions()->max('number') + 1;
         $version->status = PolicyVersion::ACCEPTED;
         $version->adopted_on = $from;
         $version->adopted_by = 'Made-up seed data';
