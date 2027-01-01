@@ -7,7 +7,7 @@
     </div>
 
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-        <x-back-link href="{{ route('wh.periods.tasks', $period->key(), false) }}">Tasks this period</x-back-link>
+        <x-back-link href="{{ route('wh.periods.tasks', $period->key(), false) }}#group-{{ $headId }}">Tasks this period</x-back-link>
         @can('view-wh-reports')
             <x-back-link href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks</x-back-link>
         @endcan

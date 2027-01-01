@@ -139,6 +139,8 @@ class PeriodController extends Controller
             'mayMove' => $mayMoveEntries && ! $isBilled,
             'isBilled' => $isBilled,
             'task' => $task->load('project.group.parent'),
+            // The way back opens the group the task is listed under (#458).
+            'headId' => PeriodTasks::headOf($task->project->group)->id,
             'entries' => PeriodEntries::countsIn(Entry::query(), $period)
                 ->where('task_id', $task->id)
                 ->with(['worker', 'creditTo', 'paperSheet'])

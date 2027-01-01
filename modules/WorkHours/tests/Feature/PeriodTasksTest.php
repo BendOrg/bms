@@ -58,6 +58,16 @@ it('lists every task with hours this period under its focus group, most hours fi
         ->and($heads[1]['tasks'][1]['task']->id)->toBe($sweep->id);
 });
 
+it('folds each group, with its hours and tasks beside the name (#458)', function () {
+    [, $paint] = ptScene();
+    $hall = $paint->project->group_id;
+
+    $html = $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())->get('/work-hours/periods/2027-01-01/tasks')->assertOk()
+        ->assertSeeInOrder(['Open all', 'Gardens', '6 h, 1 task', 'Hall', '3 h, 2 tasks'])->getContent();
+    expect($html)->toMatch('/<details data-section\s[^>]*id="group-'.$hall.'"/')
+        ->and($html)->not->toMatch('/<details data-section open/');
+});
+
 it('leaves out withdrawn entries and entries of another period', function () {
     [$prune] = ptScene();
     ptHours($prune, 40, '2026-12-10');
@@ -89,7 +99,8 @@ it('is linked back to from the entries page', function () {
 
     $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)
         ->assertOk()
-        ->assertSee('href="/work-hours/periods/2027-01-01/tasks"', false);
+        // Back to its group, which opens (#458).
+        ->assertSee('href="/work-hours/periods/2027-01-01/tasks#group-'.$prune->project->group->parent_id.'"', false);
 });
 
 it('leaves out a task whose hours do not count, so its totals agree with the GM summary', function (array $state) {
