@@ -31,6 +31,7 @@ use Modules\WorkHours\Obligations\OwnCurrency;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\RequestMemo;
 use Modules\WorkHours\Pages\HomeLines;
+use Modules\WorkHours\Pages\JobRowComposer;
 use Modules\WorkHours\Pages\TaskRowComposer;
 use Modules\WorkHours\Privacy\WorkHoursPersonalData;
 use Modules\WorkHours\Register\RegisterPages;
@@ -159,6 +160,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
         $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class), $this->app->make(Checklist::class));
         // What a task row may offer is worked out here, not in the view (#220).
         View::composer('workhours::tasks._row', TaskRowComposer::class);
+        View::composer('workhours::tasks._job', JobRowComposer::class);
 
         $menu = $this->app->make(Menu::class);
         $menu->fold(self::KEY, 'Work hours', 50);

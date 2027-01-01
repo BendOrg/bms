@@ -54,7 +54,7 @@ final class WorkHoursSettings
                 help: 'How many days after a period ends people can still record hours in it. After that the earliest date that can be recorded is the start of the current period. Leave empty to keep the previous period open.'),
             new SettingDefinition('wh.max_hours_per_day', $m, 'Most hours that can be recorded for one person in a day', 'number',
                 policy: 'work-contributions',
-                help: 'Entries that would take one person\'s day over this are refused: online entries, lines from a paper sheet and job board claims.'),
+                help: 'Entries that would take one person\'s day over this are refused: online entries and lines from a paper sheet.'),
             new SettingDefinition('wh.paper_sheet_log_days', $m, 'Most days between a paper sheet being handed in and being logged', 'number',
                 policy: 'work-contributions',
                 help: 'A whole number of days. An officer can log a paper sheet only if it was handed in at most this many days before today; an older sheet is refused. For example 7: a sheet handed in last Monday can still be logged on Monday this week.'),

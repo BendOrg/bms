@@ -6,9 +6,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Core\Values\Hours;
 use Modules\Groups\Api\Groups;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Database\Factories\BoardJobFactory;
@@ -17,6 +19,7 @@ use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * @property JobState $state
+ * @property ?Carbon $finished_on
  */
 class BoardJob extends Model
 {
@@ -44,6 +47,7 @@ class BoardJob extends Model
             'est_hours' => 'float',
             'needed_by' => 'date',
             'taken_at' => 'datetime',
+            'finished_on' => 'date',
             'claimed_at' => 'datetime',
             'checked_at' => 'datetime',
             'withdrawn_at' => 'datetime',
@@ -64,38 +68,39 @@ class BoardJob extends Model
                     ->whereHas('group', Groups::onlyCurrent(...))));
     }
 
+    /** @return BelongsTo<Task, $this> */
     public function task(): BelongsTo
     {
         return $this->belongsTo(Task::class);
     }
 
+    /** @return BelongsTo<Contact, $this> */
     public function taker(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'taken_by_contact_id');
     }
 
-    public function claimEntry(): BelongsTo
-    {
-        return $this->belongsTo(Entry::class, 'claim_entry_id');
-    }
-
-    /** Whether the claimed hours are more than the estimate. A job with no estimate or no claim is never over. */
     public function isTaken(): bool
     {
         return $this->state === JobState::Taken;
     }
 
-    /** Claimed, so done: nobody checks it (#462). */
+    /** Completed by the person who took it: nobody checks it (#462). A job claimed before #476 is done too. */
     public function isDone(): bool
     {
         return in_array($this->state, [JobState::Done, JobState::Claimed], true);
     }
 
+    /** The hours recorded on the job so far, whoever had it: needs its task read with BoardLists::withHours(). */
+    public function hoursDone(): Hours
+    {
+        return Hours::fromFloat((float) $this->task->getAttribute('hours_done'));
+    }
+
+    /** Whether more hours are recorded than estimated. A job with no estimate is never over. */
     public function overEstimate(): bool
     {
-        $hours = $this->claimEntry?->hours;
-
-        return $this->est_hours !== null && $hours !== null && $hours > $this->est_hours;
+        return $this->est_hours !== null && $this->hoursDone()->greaterThan(Hours::fromFloat($this->est_hours));
     }
 
     public function auditSummary(string $action): string

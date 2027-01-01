@@ -14,7 +14,7 @@
     @endif
 
     <x-card tone="leaf">
-        <form method="POST" action="{{ route('wh.record.store', [], false) }}" data-submit-once class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('wh.record.store', [], false) }}" data-submit-once enctype="multipart/form-data" class="flex flex-col gap-4">
             @csrf
             {{-- What the hours were for comes first, its steps always in view; then a line for each day, with its hours and note (#417, #466). --}}
             <x-form-row>
@@ -25,7 +25,7 @@
                             <optgroup label="{{ $group->label() }}">
                                 @foreach ($projects->get($group->id, collect()) as $project)
                                     @foreach ($project->tasks as $task)
-                                        <option value="{{ $task->id }}" data-steps="{{ $taskSteps[$task->id] }}" @selected($pickedTask === (string) $task->id)>{{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
+                                        <option value="{{ $taskValues[$task->id] }}" data-steps="{{ $taskSteps[$task->id] }}" @selected($pickedTask === $taskValues[$task->id])>{{ $group->label() }} › {{ $project->name }} › {{ $task->name }}{{ $task->is_board ? $ownJob : '' }}</option>
                                     @endforeach
                                 @endforeach
                             </optgroup>
@@ -64,6 +64,15 @@
                 <template data-repeat-template>@include('workhours::record._line', ['n' => '__LINE__', 'at' => 'lines.__LINE__', 'position' => '', 'lineCount' => 2, 'day' => null] + $blankLine)</template>
                 <x-button type="button" variant="secondary" size="lg" class="w-full" data-repeat-add hidden>Add more</x-button>
             </div>
+
+            @if ($hasJobs)
+                {{-- With the script this shows only while a job is picked. --}}
+                <x-fieldset legend="Your job" class="min-w-0" data-reveal-for="task_id" data-reveal-prefix="job:">
+                    <x-checkbox name="job_completed" value="1" class="font-semibold" aria-describedby="job-completed-help" :checked="(bool) old('job_completed')">Job completed</x-checkbox>
+                    <x-help id="job-completed-help">Tick this with your last hours. The job is then finished on the last day you worked on it, and leaves the job board.</x-help>
+                    <x-field type="file" name="photo" label="Photo of the finished job (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" wrapper="min-w-0" full />
+                </x-fieldset>
+            @endif
 
             <div><x-button>Record the hours</x-button></div>
         </form>

@@ -17,9 +17,8 @@ use Modules\Groups\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
 use Modules\WorkHours\Board\BoardLists;
 use Modules\WorkHours\Board\JobState;
-use Modules\WorkHours\Entries\DoubleCheck;
-use Modules\WorkHours\Entries\RecordingWindow;
-use Modules\WorkHours\Http\Requests\ClaimBoardJobRequest;
+use Modules\WorkHours\Groups\GroupPages;
+use Modules\WorkHours\Http\Requests\CompleteBoardJobRequest;
 use Modules\WorkHours\Http\Requests\PostBoardJobRequest;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Project;
@@ -35,7 +34,7 @@ class BoardController extends Controller
 
     public function __construct(private readonly Groups $groups) {}
 
-    public function index(Request $request, RecordingWindow $window, DoubleCheck $doubles): View
+    public function index(Request $request): View
     {
         $user = $request->user();
         $today = BendDate::today();
@@ -71,9 +70,6 @@ class BoardController extends Controller
             // Opens its fold when a page further back is asked for.
             'done' => self::jobsOf($user, JobState::Claimed, JobState::Done)->paginate(self::DONE_PER_PAGE, pageName: 'done')->fragment('my-done-jobs'),
             'today' => $today,
-            'earliest' => $window->earliest($today),
-            // The claim form starts on today, so it says what is left of today.
-            'claimLimit' => $taken->isNotEmpty() ? $doubles->claimLimit($user->id, $today) : null,
         ]);
     }
 
@@ -94,7 +90,7 @@ class BoardController extends Controller
             ->where('taken_by_contact_id', $person->id)
             ->whereIn('state', $states)
             ->whereNull('withdrawn_at')
-            ->with(['task.project.group.parent', 'claimEntry'])
+            ->with(['task' => BoardLists::withHours(...)])
             ->orderByDesc('updated_at')->orderByDesc('id');
     }
 
@@ -116,23 +112,35 @@ class BoardController extends Controller
     {
         $board->take($request->user(), $job);
 
-        return redirect()->route('wh.board.index')->with('status', 'The job is yours. Claim it here when it is done.');
+        return redirect()->route('wh.board.index')->with('status', 'The job is yours. Record your hours on it as you go, and mark it as completed when it is done.');
     }
 
     public function giveBack(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
     {
         $board->giveBack($request->user(), $job);
 
-        return redirect()->route('wh.board.index')->with('status', 'The job is back on the board.');
+        return redirect()->route('wh.board.index')->with('status', 'The job is back on the board. Hours recorded on it stay.');
     }
 
-    public function claim(ClaimBoardJobRequest $request, BoardJob $job, BoardJobs $board): RedirectResponse
+    public function complete(CompleteBoardJobRequest $request, BoardJob $job, BoardJobs $board): RedirectResponse
     {
-        $data = $request->validated();
+        $done = $board->complete($request->user(), $job, $request->file('photo'));
 
-        $entry = $board->claim($request->user(), $job, $data['work_date'], (float) $data['hours'], $request->file('photo'), $data['note'] ?? null);
+        return redirect()->route('wh.board.index')->with('status', "The job \"{$done->task->name}\" is completed, finished on ".Format::dateLong($done->finished_on).'.');
+    }
 
-        return redirect()->route('wh.board.index')->with('status', 'Claimed '.Format::hours($entry->hours).' hours. They count, and the job is done.');
+    /** From the person's own jobs, or from Closed tasks and projects, which it goes back to. */
+    public function reopen(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
+    {
+        $open = $board->reopen($request->user(), $job);
+        $whose = match (true) {
+            ! $open->isTaken() => 'back on the board',
+            $open->taken_by_contact_id === $request->user()->id => 'yours again',
+            default => 'back with the person who took it',
+        };
+
+        return redirect()->to($request->input('back') === 'closed' ? GroupPages::closedWork($request) : route('wh.board.index', [], false))
+            ->with('status', "The job \"{$open->task->name}\" is open again and {$whose}. Its hours stay.");
     }
 
     public function withdraw(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse

@@ -15,6 +15,8 @@ use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Values\Hours;
 use Modules\Groups\Api\Groups;
 use Modules\Register\Api\RegisterReader;
+use Modules\WorkHours\Board\JobState;
+use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
@@ -51,9 +53,8 @@ class RecordEntry
      *                                       count_in_period (start date of the previous or next period, when carry-over allows),
      *                                       paper_sheet_id (a line from a handed-in sheet: the sheet's person did the work,
      *                                       and the dates open on the day it was handed in apply)
-     * @param  bool  $allowBoard  accept a job-board task (the job board only; the form never does)
      */
-    public function handle(Contact $by, array $input, bool $allowBoard = false): Entry
+    public function handle(Contact $by, array $input): Entry
     {
         $sheet = $this->paperSheet($by, $input['paper_sheet_id'] ?? null);
         // The form rules (date, hours, note, a new task's name) are stated once, in EntryRules (#207).
@@ -61,7 +62,7 @@ class RecordEntry
         $date = $this->workDate((string) $input['work_date'], $sheet);
         $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_contact_id'] ?? null, $date);
         $credit = $this->credit($by, $worker, $input['credit_contact_id'] ?? null, $date);
-        $hours = $this->hours((float) $input['hours'], $date, $allowBoard ? $worker : null);
+        $hours = $this->hours((float) $input['hours'], $date);
         $note = is_string($input['note'] ?? null) && $input['note'] !== '' ? $input['note'] : null;
         $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null, $sheet);
 
@@ -69,13 +70,13 @@ class RecordEntry
             $task = null;
             $newTask = $this->newTask($input);
         } else {
-            $task = $this->task($input['task_id'], $allowBoard);
+            $task = $this->task($input['task_id']);
             $newTask = null;
         }
 
         $tick = $input['not_a_double'] ?? null;
 
-        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $countIn, $sheet, $tick, $allowBoard) {
+        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $countIn, $sheet, $tick) {
             // Read the sheet again under a lock, so it cannot be withdrawn or checked while the line goes in.
             if ($sheet !== null) {
                 $locked = PaperSheet::query()->lockForUpdate()->find($sheet->id);
@@ -86,13 +87,16 @@ class RecordEntry
             // Lock the worker's row before the doubles check and the day's maximum, so a second submit
             // for the same worker waits here and then sees this line (#203).
             Contact::query()->whereKey($worker->id)->lockForUpdate()->first(['id']);
-            $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $tick, $allowBoard);
+            if ($task?->is_board) {
+                $this->onOwnJob($task, $worker, $by, $sheet);
+            }
+            $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $tick);
             // A billed period's figures stay as invoiced (#202).
             $this->billed->refuseOn($countIn ?? $date, $countIn !== null ? 'count_in_period' : 'work_date', 'Hours counted there');
             // Whoever works for a group is in it: they become a member from the day of the work (#460). A job from
-            // the board is a favour to a group, so claiming one joins nothing.
+            // the board is a favour to a group, so its hours join nothing.
             $groupId = (int) ($task !== null ? $task->project : $newTask[0])->getAttribute('group_id');
-            $joined = ! $allowBoard && $this->groups->includeDay($worker, $groupId, $by, $date, self::takesPart($this->register, $worker));
+            $joined = ! $task?->is_board && $this->groups->includeDay($worker, $groupId, $by, $date, self::takesPart($this->register, $worker));
             if ($task === null) {
                 [$project, $name] = $newTask;
                 $task = $this->addTask->handle($by, $project, $name);
@@ -285,15 +289,12 @@ class RecordEntry
         return $date;
     }
 
-    /** @param  ?Contact  $claimer  the worker of a board claim, who is told what is left of the day */
-    private function hours(float $hours, CarbonImmutable $date, ?Contact $claimer = null): float
+    private function hours(float $hours, CarbonImmutable $date): float
     {
         $period = $this->calendar->containing($date);
         $max = WorkHoursRules::forPeriod($period, $this->settings)->maxHoursPerDay;
         if (Hours::fromFloat($hours)->greaterThan($max)) {
-            throw ValidationException::withMessages(['hours' => $claimer !== null
-                ? $this->doubles->claimLimit($claimer->id, $date)
-                : 'At most '.Format::hours($max).' hours can be recorded for one day.']);
+            throw ValidationException::withMessages(['hours' => 'At most '.Format::hours($max).' hours can be recorded for one day.']);
         }
 
         return $hours;
@@ -304,13 +305,9 @@ class RecordEntry
      * and a day above the maximum whatever was ticked. A new task cannot have a double yet,
      * but the day total still counts. Returns whether the tick was needed and given.
      */
-    private function checkDoubles(Contact $worker, Contact $credit, CarbonImmutable $date, ?Task $task, float $hours, mixed $tick, bool $claim): bool
+    private function checkDoubles(Contact $worker, Contact $credit, CarbonImmutable $date, ?Task $task, float $hours, mixed $tick): bool
     {
         $overTheDay = $this->doubles->overTheDay($worker->id, $date, $hours);
-        // A board claim is one entry on the day the job was finished; its form says what is left of that day.
-        if ($claim && $overTheDay !== null) {
-            throw ValidationException::withMessages(['hours' => $this->doubles->claimLimit($worker->id, $date)]);
-        }
         $reasons = $task !== null
             ? $this->doubles->reasons($worker->id, $credit->id, $date, $task->id, $hours)
             : ($overTheDay !== null ? [$overTheDay] : []);
@@ -364,15 +361,15 @@ class RecordEntry
         throw ValidationException::withMessages(['count_in_period' => 'Hours can be counted only in the period before, the period they were worked in or the period after.']);
     }
 
-    private function task(mixed $taskId, bool $allowBoard): Task
+    private function task(mixed $taskId): Task
     {
         $task = is_numeric($taskId) ? Task::query()->with('project.group')->find((int) $taskId) : null;
 
         $problem = match (true) {
             $task === null => 'Pick a task from the list.',
-            $task->is_board && ! $allowBoard => 'This task is a job-board job; record it from the job board.',
             $task->withdrawn_at !== null => 'This task is withdrawn, so it takes no hours.',
             $task->status === TaskStatus::Declined => 'This task was declined, so it takes no hours.',
+            $task->is_board && $task->status === TaskStatus::Closed => 'This job is completed, so it takes no new hours. Reopen it on the job board first.',
             $task->status === TaskStatus::Closed => 'This task is closed, so it takes no new hours.',
             ! $task->counts() => 'This task takes no hours.',
             $task->project->completed_at !== null || $task->project->withdrawn_at !== null || $task->project->group->withdrawn_at !== null => 'This task\'s project is finished, so it takes no new hours.',
@@ -383,6 +380,25 @@ class RecordEntry
         }
 
         return $task;
+    }
+
+    /**
+     * A job from the board takes the hours of the person who took it, until it is completed or given back (#476). Read under
+     * a lock, so it cannot change hands while the hours go in. A paper sheet lists tasks only.
+     */
+    private function onOwnJob(Task $task, Contact $worker, Contact $by, ?PaperSheet $sheet): void
+    {
+        $job = BoardJob::query()->where('task_id', $task->id)->lockForUpdate()->first();
+        $taker = $job?->state === JobState::Taken ? (int) $job->taken_by_contact_id : null;
+        if ($sheet === null && $taker === $worker->id) {
+            return;
+        }
+
+        throw ValidationException::withMessages(match (true) {
+            $sheet !== null => ['task_id' => 'This is a job from the job board. Whoever took it records its hours on Record time.'],
+            $taker === $by->id => ['worker_contact_id' => 'You took this job, so only your own hours go on it.'],
+            default => ['task_id' => 'Only the person who took this job records hours on it. Take it on the job board first.'],
+        });
     }
 
     /**

@@ -3,7 +3,7 @@
 @section('content')
     <x-page-heading>Job board</x-page-heading>
 
-    <x-help class="mb-4 max-w-3xl">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once.</x-help>
+    <x-help class="mb-4 max-w-3xl">Jobs the groups would like done, each by one person. Take one and record your hours on it as you go. When it's done, tick “Job completed”. Can't finish it? Give it back, and somebody else can take it.</x-help>
 
     @includeWhen($canPost || $taken->isNotEmpty() || $done->total() > 0, 'workhours::board._mine')
 
@@ -53,7 +53,7 @@
                             <b>{{ $job->task->name }}</b>
                             @if ($job->details !== null)<x-help as="span" class="block">{{ $job->details }}</x-help>@endif
                         </td>
-                        <td class="whitespace-nowrap">@if ($job->est_hours !== null)@hours($job->est_hours) hours @endif</td>
+                        <td class="whitespace-nowrap">@if ($job->est_hours !== null)@hours($job->est_hours) hours @endif @if ($job->hoursDone()->toFloat() > 0)<x-help as="span" class="block">@hours($job->hoursDone()->toFloat()) done so far</x-help>@endif</td>
                         <td class="whitespace-nowrap">@date($job->needed_by)</td>
                         @if ($canPost || $withdrawable->isNotEmpty())
                             <td>

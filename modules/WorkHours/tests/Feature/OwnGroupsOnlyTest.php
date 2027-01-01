@@ -74,14 +74,14 @@ it('takes hours on a task of a group the worker is not in, and makes them a memb
     expect(ogSpans($me, $lathe))->toBe(['2027-01-10/']);
 });
 
-it('adds no member when the entry is refused, or when a job from the board is claimed', function () {
+it('adds no member when the entry is refused, or when the hours are on a job from the board', function () {
     [, $lathe] = ogTasks();
     $me = ogResident();
     $this->actingAs($me)->post('/work-hours/record', RecordForm::line(['task_id' => $lathe->id, 'work_date' => '2027-01-15', 'hours' => '40']))->assertSessionHasErrors('lines.0.hours');
     expect(ogSpans($me, $lathe))->toBe([]);
 
     $job = BoardJob::factory()->create(['task_id' => Task::factory()->board()->create(['project_id' => $lathe->project_id])->id, 'state' => JobState::Taken, 'taken_by_contact_id' => $me->id]);
-    $this->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '1'])->assertSessionHasNoErrors();
+    $this->post('/work-hours/record', RecordForm::line(['task_id' => $job->task_id, 'work_date' => '2027-01-18', 'hours' => '1']))->assertSessionHasNoErrors();
     expect(ogSpans($me, $lathe))->toBe([]);
 });
 

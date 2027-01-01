@@ -57,6 +57,16 @@ it('marks a taken job, and leaves out one that is claimed, done or withdrawn', f
         ->assertDontSee('Claimed job')->assertDontSee('Done job')->assertDontSee('Withdrawn job');
 });
 
+it('offers the person who took a job to record hours on it, and nobody else (#476)', function () {
+    $job = bjlJob($this->project, 'Clean up the bikes', JobState::Taken);
+    $url = "/work-hours/record?task={$job->task_id}";
+
+    $me = Contact::factory()->inGroup('residents')->create();
+    $this->actingAs($me)->get('/work-hours/tasks')->assertSee('Somebody has taken it')->assertDontSee($url, false);
+    $job->forceFill(['taken_by_contact_id' => $me->id])->save();
+    $this->get('/work-hours/tasks')->assertSee('You have taken it')->assertSee($url, false);
+});
+
 it('gives a job no task buttons, even for the group\'s convenor', function () {
     $job = bjlJob($this->project, 'Clean up the bikes');
 
@@ -65,7 +75,7 @@ it('gives a job no task buttons, even for the group\'s convenor', function () {
         ->assertDontSee("/work-hours/tasks/{$job->task_id}/close")->assertDontSee("/work-hours/tasks/{$job->task_id}/decline");
 });
 
-it('still offers no job in Record time: its hours are recorded by claiming it', function () {
+it('offers no job in Record time to someone who did not take it', function () {
     WorkHoursRulesFixture::save();
     bjlJob($this->project, 'Clean up the bikes');
     Task::factory()->approved()->create(['project_id' => $this->project->id, 'name' => 'Paint the shed']);

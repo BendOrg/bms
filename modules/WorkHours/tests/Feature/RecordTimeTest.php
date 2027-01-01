@@ -133,15 +133,6 @@ it('refuses a declined, closed, withdrawn or board task, and a task in a complet
     expect(Entry::query()->count())->toBe(0);
 });
 
-it('takes a board task only when the caller asks for board tasks', function () {
-    [$user] = rtResident();
-    $board = Task::factory()->approved()->board()->create();
-
-    $entry = app(RecordEntry::class)->handle($user, rtInput($board), allowBoard: true);
-
-    expect($entry->task_id)->toBe($board->id);
-});
-
 it('adds a new task while recording, and emails nobody (#462)', function () {
     [$user] = rtResident();
     $project = Project::factory()->create();

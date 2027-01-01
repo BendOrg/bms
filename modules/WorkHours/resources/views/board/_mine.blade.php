@@ -1,5 +1,5 @@
 {{-- The viewer's own jobs, at the top of the Job board (#473): those taken, then the done ones in a fold, so they never push
-     the open jobs down. Needs $taken, $done and what _my-job needs. --}}
+     the open jobs down. Needs $taken and $done. --}}
 <section id="my-jobs" class="mb-6">
     <x-section-heading tone="teal">My jobs</x-section-heading>
     @forelse ($taken as $job)

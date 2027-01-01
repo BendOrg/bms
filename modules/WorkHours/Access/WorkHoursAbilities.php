@@ -45,8 +45,9 @@ class WorkHoursAbilities
             new AbilityDefinition('close-wh-tasks', WorkHoursServiceProvider::KEY, 'Close a group\'s tasks and projects', 'Every group\'s, or those of a current group one convenes or, for a team, whose focus group one convenes.', true, objectRule: true),
             new AbilityDefinition('withdraw-entry', WorkHoursServiceProvider::KEY, 'Withdraw an entry', 'An entry from paper, the job board or a person who cannot log in, one\'s own online entry while its date can still be recorded, or one\'s own entry that an officer asked about.', true, objectRule: true),
             new AbilityDefinition('answer-wh-entry', WorkHoursServiceProvider::KEY, 'Answer for an entry', 'The person who did the work, or a carer when they cannot log in, while an officer\'s question about it is open.', true, objectRule: true),
-            new AbilityDefinition('correct-wh-entry', WorkHoursServiceProvider::KEY, 'Edit an entry', 'One\'s own online entry while its date can still be recorded, whoever may answer for it, or an officer for a person who cannot log in. Never a job-board claim.', true, objectRule: true),
+            new AbilityDefinition('correct-wh-entry', WorkHoursServiceProvider::KEY, 'Edit an entry', 'One\'s own online entry while its date can still be recorded, whoever may answer for it, or an officer for a person who cannot log in.', true, objectRule: true),
             new AbilityDefinition('withdraw-board-job', WorkHoursServiceProvider::KEY, 'Withdraw a board job', 'Its poster, or the group\'s managers.', true, objectRule: true),
+            new AbilityDefinition('reopen-wh-job', WorkHoursServiceProvider::KEY, 'Reopen a completed job', 'Whoever did it, or those who close the group\'s tasks.', true, objectRule: true),
             new AbilityDefinition('view-board-photo', WorkHoursServiceProvider::KEY, 'See a board photo', 'The group\'s managers, the person who did the job, and whoever sees every photo.', false, objectRule: true),
         );
 
@@ -82,9 +83,9 @@ class WorkHoursAbilities
         Gate::define('answer-wh-entry', fn (Contact $user, Entry $entry) => $entry->questions()->open()->exists()
             && EntryAnswerers::includes($entry->worker, $user));
 
-        // Correcting withdraws the entry and records it again, so a job-board claim, which its job points at, is left alone.
+        // Correcting withdraws the entry and records it again.
         Gate::define('correct-wh-entry', function (Contact $user, Entry $entry) {
-            if (self::isWithdrawn($entry) || self::isBoardClaim($entry)) {
+            if (self::isWithdrawn($entry)) {
                 return false;
             }
 
@@ -92,7 +93,7 @@ class WorkHoursAbilities
         });
 
         // An officer does not withdraw the hours of someone who can answer for them: they ask (#452). Left to an officer
-        // are a slip in entering a paper sheet, a board claim, and the entries of someone who cannot log in. Anyone else
+        // are a slip in entering a paper sheet, hours on a job from the board, and the entries of someone who cannot log in. Anyone else
         // withdraws their own online entries (they did the work or entered it) while the work date can still be
         // recorded, and their own entry that an officer asked about.
         Gate::define('withdraw-entry', function (Contact $user, Entry $entry) {
@@ -100,10 +101,10 @@ class WorkHoursAbilities
                 return false;
             }
             if (Gate::forUser($user)->allows('withdraw-any-entry')
-                && ($entry->paper_sheet_id !== null || self::isBoardClaim($entry) || EntryAnswerers::of($entry->worker)->isEmpty())) {
+                && ($entry->paper_sheet_id !== null || self::isOnBoardJob($entry) || EntryAnswerers::of($entry->worker)->isEmpty())) {
                 return true;
             }
-            if (! self::isBoardClaim($entry) && Gate::forUser($user)->allows('answer-wh-entry', $entry)) {
+            if (Gate::forUser($user)->allows('answer-wh-entry', $entry)) {
                 return true;
             }
 
@@ -122,7 +123,17 @@ class WorkHoursAbilities
             return Gate::forUser($user)->allows('manage-group-tasks', $job->task->project->group);
         });
 
-        // A board job's claim photo: the group's managers, whoever sees every photo, and the claimer.
+        // A completed job goes back to whoever did it: they, or whoever closes the group's tasks, reopen it (#476).
+        Gate::define('reopen-wh-job', function (Contact $user, BoardJob $job) {
+            if (self::didJob($user, $job) && Gate::forUser($user)->allows('use-board')) {
+                return true;
+            }
+            $job->loadMissing('task.project.group');
+
+            return Gate::forUser($user)->allows('close-wh-tasks', $job->task->project->group);
+        });
+
+        // A board job's photo: the group's managers, whoever sees every photo, and the person who did the job.
         Gate::define('view-board-photo', function (Contact $user, BoardJob $job) {
             if (self::didJob($user, $job) || Gate::forUser($user)->allows('view-any-board-photo')) {
                 return true;
@@ -140,7 +151,7 @@ class WorkHoursAbilities
 
     /**
      * An online entry the user worked or entered, while its date can still be recorded: theirs to correct or withdraw
-     * (#462), a board claim too, which gives the job back.
+     * (#462).
      */
     public static function ownStillOpen(Contact $user, Entry $entry): bool
     {
@@ -154,8 +165,7 @@ class WorkHoursAbilities
         return $own && app(RecordingWindow::class)->allows(CarbonImmutable::parse($entry->work_date), CarbonImmutable::now());
     }
 
-    /** A claim is always an entry on its job's board task, so the task says it. */
-    private static function isBoardClaim(Entry $entry): bool
+    private static function isOnBoardJob(Entry $entry): bool
     {
         return (bool) $entry->task?->is_board;
     }

@@ -128,7 +128,7 @@ class PeriodController extends Controller
     {
         Gate::authorize('view-wh-periods');
         $period = $calendar->fromKey($start);
-        // A job-board claim stays on its job (MoveEntry).
+        // Hours on a job from the board stay on it (MoveEntry).
         $mayMoveEntries = Gate::allows('move-wh-entries') && $task->counts() && ! $task->is_board;
         $isBilled = $mayMoveEntries && $billed->current($period) !== null;
 

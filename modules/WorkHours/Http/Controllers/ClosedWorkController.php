@@ -40,11 +40,11 @@ class ClosedWorkController extends Controller
             'projects' => Project::query()->whereIn('group_id', $ids)->whereNotNull('completed_at')->whereNull('withdrawn_at')
                 ->when($words !== '', fn (Builder $query) => $query->where('name', 'like', $like))
                 ->with(['group.parent', 'completedBy'])->orderByDesc('completed_at')->orderByDesc('id')->get(),
-            'tasks' => Task::query()->where('status', TaskStatus::Closed)->whereNull('withdrawn_at')->where('is_board', false)
+            'tasks' => Task::query()->where('status', TaskStatus::Closed)->whereNull('withdrawn_at')
                 ->whereHas('project', fn (Builder $project) => $project->whereIn('group_id', $ids)->whereNull('withdrawn_at'))
                 ->when($words !== '', fn (Builder $query) => $query->where(fn (Builder $either) => $either->where('name', 'like', $like)
                     ->orWhereHas('project', fn (Builder $project) => $project->where('name', 'like', $like))))
-                ->with(['project.group.parent', 'closedBy'])->orderByDesc('closed_at')->orderByDesc('id')
+                ->with(['project.group.parent', 'closedBy', 'boardJob'])->orderByDesc('closed_at')->orderByDesc('id')
                 ->paginate(self::PER_PAGE)->withQueryString(),
         ]);
     }

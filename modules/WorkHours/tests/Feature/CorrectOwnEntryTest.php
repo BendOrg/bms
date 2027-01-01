@@ -78,12 +78,11 @@ it('refuses a correction that changes nothing or goes over the day', function ()
     expect($entry->fresh()->withdrawn_at)->toBeNull();
 });
 
-it('offers no correction once the date is closed, on another\'s entry, a paper line, a board claim or a withdrawn entry', function () {
+it('offers no correction once the date is closed, on another\'s entry, a paper line or a withdrawn entry', function () {
     $paper = slipEntry(['paper_sheet_id' => PaperSheet::factory()->create(['contact_id' => $this->me->id])->id]);
-    $claim = slipEntry(['task_id' => Task::factory()->board()->create()->id]);
     $gone = slipEntry();
     $gone->withdraw('Made-up');
-    foreach ([$paper, $claim, $gone] as $entry) {
+    foreach ([$paper, $gone] as $entry) {
         slipSave($this->me, $entry)->assertForbidden();
     }
 

@@ -76,19 +76,6 @@ class DoubleCheck
             : null;
     }
 
-    /**
-     * The day's limit for a board claim, which is one entry on the day the job was finished:
-     * the maximum and what is left of it for the worker on that day.
-     */
-    public function claimLimit(int $workerId, CarbonImmutable $date): string
-    {
-        $max = $this->maxHoursPerDay($date);
-        $left = $max->minus($this->recordedOn($workerId, $date))->atLeastZero();
-
-        return 'At most '.Format::hours($max).' hours can be claimed for one day, and '.Format::hours($left).' are left for '.Format::dateLong($date)
-            .'. For a longer job, ask the group to split it into smaller jobs.';
-    }
-
     /** The worker's current hours on the day. */
     private function recordedOn(int $workerId, CarbonImmutable $date): Hours
     {

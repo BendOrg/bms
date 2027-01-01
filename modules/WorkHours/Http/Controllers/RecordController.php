@@ -17,6 +17,7 @@ use Modules\Core\Values\Hours;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\Group;
 use Modules\Register\Api\RegisterReader;
+use Modules\WorkHours\Board\BoardJobs;
 use Modules\WorkHours\Entries\CarryOver;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
@@ -34,6 +35,9 @@ class RecordController extends Controller
 {
     /** The last step's choice for a task not on the list yet. */
     private const NEW_TASK = 'Something not on the list';
+
+    /** After the name of a job the person took, among the tasks. */
+    private const OWN_JOB = ' (your job)';
 
     public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver, PeriodCalendar $calendar, Groups $groups, RegisterReader $register, RecordTotals $totals): View
     {
@@ -57,9 +61,10 @@ class RecordController extends Controller
             ? array_values(array_filter($carryOver->choices($thisPeriod), fn ($choice) => $choice->start >= $window->earliest($today)))
             : [];
 
-        // Every group's tasks, for everyone: recording on one makes the worker a member of its group (#460).
+        // Every group's tasks, for everyone: recording on one makes the worker a member of its group (#460). The jobs the
+        // person took from the board are among them, for nobody else (#476).
         $groups = $groups->currentInTreeOrder();
-        $projects = ProjectLists::open($groups);
+        $projects = ProjectLists::open($groups, recordableBy: $user);
 
         $entries = Entry::query()
             ->where(function ($query) use ($user) {
@@ -76,27 +81,34 @@ class RecordController extends Controller
 
         // The task is picked a step at a time: group, team, project, then a task or a new one under that project,
         // sent as "new:<project>" (#417). Each listed task's steps by its id; the new ones go to the script only.
+        // A job's value is "job:<task>", which shows the "Job completed" fields.
         $taskSteps = [];
+        $taskValues = [];
         $newTasks = [];
         foreach ($groups->reject(fn (Group $shown) => $shown->isCommittee()) as $group) {
             $projectNames = PickerSteps::names($projects->get($group->id, collect()));
             foreach ($projects->get($group->id, collect()) as $project) {
                 $taskNames = PickerSteps::names($project->tasks, [self::NEW_TASK]);
                 foreach ($project->tasks as $task) {
-                    $taskSteps[$task->id] = PickerSteps::of($group, $projectNames[$project->id], $taskNames[$task->id]);
+                    $taskSteps[$task->id] = PickerSteps::of($group, $projectNames[$project->id], $taskNames[$task->id].($task->is_board ? self::OWN_JOB : ''));
+                    $taskValues[$task->id] = ($task->is_board ? 'job:' : '').$task->id;
                 }
                 $newTasks[] = ['value' => 'new:'.$project->id, 'steps' => PickerSteps::list($group, $projectNames[$project->id], self::NEW_TASK)];
             }
         }
         // After a refused save the steps come back to what was picked, a new task included.
         $picked = old('task_id') === 'new' && old('project_id') ? 'new:'.old('project_id') : (string) old('task_id', '');
+        $picked = $taskValues[$picked] ?? $picked;
         // "Record hours" beside a task brings it along (#470). One that takes no hours is not on the list, so nothing is picked.
         if (! $request->session()->hasOldInput() && isset($taskSteps[$request->integer('task')])) {
-            $picked = (string) $request->integer('task');
+            $picked = $taskValues[$request->integer('task')];
         }
 
         return view('workhours::record', [
             'taskSteps' => $taskSteps,
+            'taskValues' => $taskValues,
+            'ownJob' => self::OWN_JOB,
+            'hasJobs' => collect($taskValues)->contains(fn (string $value): bool => str_starts_with($value, 'job:')),
             'newTasks' => PickerSteps::extra($newTasks),
             'pickedTask' => $picked,
             'today' => $today,
@@ -116,15 +128,22 @@ class RecordController extends Controller
         ]);
     }
 
-    public function store(RecordLinesRequest $request, RecordLines $record): RedirectResponse
+    public function store(RecordLinesRequest $request, RecordLines $record, BoardJobs $board): RedirectResponse
     {
         $user = $request->user();
-        $entries = collect($record->handle($user, $request->taskInput(), $request->lines()));
+        $job = $request->completedJob();
+        [$recordedLines, $done] = $job !== null
+            ? $board->recordAndComplete($user, $job, $request->lines(), $request->file('photo'))
+            : [$record->handle($user, $request->taskInput(), $request->lines()), null];
+        $entries = collect($recordedLines);
 
         $hours = Format::hours(Hours::sum($entries->map(fn (Entry $entry): Hours => $entry->hoursValue()))->toFloat());
         $recorded = $entries->count() === 1
             ? "Recorded {$hours} hours on {$entries->first()?->work_date->format('j F Y')}."
             : "Recorded {$hours} hours in {$entries->count()} lines.";
+        if ($done !== null) {
+            $recorded .= " The job \"{$done->task->name}\" is completed.";
+        }
         // An earlier day further down moves the start of the same membership, so each person is told once.
         $joined = $entries->filter(fn (Entry $entry): bool => $entry->joinedGroup !== null)->unique('worker_contact_id')
             ->map(fn (Entry $entry): string => ($entry->worker_contact_id === $user->id ? "You're" : $entry->worker->getAttribute('name').' is')." now a member of {$entry->joinedGroup?->label()} too.");

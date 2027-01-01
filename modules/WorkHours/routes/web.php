@@ -81,7 +81,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/board', [BoardController::class, 'store'])->name('wh.board.store');
     Route::post('/work-hours/board/{job}/take', [BoardController::class, 'take'])->whereNumber('job')->name('wh.board.take');
     Route::post('/work-hours/board/{job}/give-back', [BoardController::class, 'giveBack'])->whereNumber('job')->name('wh.board.give-back');
-    Route::post('/work-hours/board/{job}/claim', [BoardController::class, 'claim'])->whereNumber('job')->name('wh.board.claim');
+    Route::post('/work-hours/board/{job}/complete', [BoardController::class, 'complete'])->whereNumber('job')->name('wh.board.complete');
+    Route::post('/work-hours/board/{job}/reopen', [BoardController::class, 'reopen'])->whereNumber('job')->name('wh.board.reopen');
     Route::post('/work-hours/board/{job}/withdraw', [BoardController::class, 'withdraw'])->whereNumber('job')->name('wh.board.withdraw');
     Route::get('/work-hours/files/{kind}/{id}', UploadController::class)->whereNumber('id')->name('wh.files.show');
 });

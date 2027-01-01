@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Board;
 
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -10,21 +11,20 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
-use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\Group;
-use Modules\WorkHours\Entries\RecordEntry;
+use Modules\WorkHours\Entries\RecordLines;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
-use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Tasks\TaskStatus;
 use Throwable;
 
 /**
- * The job board. Anyone posts a job for a group, a neighbour takes it and claims the hours
- * when it is done: they count at once and the job is done (#462). A wrong claim is taken back.
+ * The job board. Anyone posts a job for a group, and a neighbour takes it, records hours on it as they go and marks it
+ * completed (#476). They can give it back midway, hours and all, for somebody else to take.
  * Every step is an audited change of state on the job (the rule 10 ruling).
  */
 class BoardJobs
@@ -33,9 +33,7 @@ class BoardJobs
     public const GENERAL = 'General jobs';
 
     public function __construct(
-        private readonly RecordEntry $record,
-        private readonly PolicySettings $settings,
-        private readonly BilledPeriods $billed,
+        private readonly RecordLines $lines,
         private readonly Groups $groups,
     ) {}
 
@@ -105,7 +103,7 @@ class BoardJobs
         DB::transaction(function () use ($by, $job) {
             $locked = $this->locked($job);
             $this->taker($by, $locked, 'Only the person who took the job can give it back.');
-            $this->inState($locked, JobState::Taken, 'Only a job that is taken and not yet claimed can be given back.');
+            $this->inState($locked, JobState::Taken, 'Only a job that is taken and not yet completed can be given back.');
 
             $locked->state = JobState::Open;
             $locked->taken_by_contact_id = null;
@@ -116,40 +114,117 @@ class BoardJobs
     }
 
     /**
-     * Records the claim as an entry on the job's task, through the same rules as the record form,
-     * and the job is done: nobody checks it (#462). The photo, if any, goes to the private disk under a random name.
+     * Records hours on the job from Record time and completes it with them, all or nothing.
+     *
+     * @param  array<int|string, array<string, mixed>>  $lines  as RecordLines takes them
+     * @return array{0: list<Entry>, 1: BoardJob}
      */
-    public function claim(Contact $by, BoardJob $job, string $finishedOn, float $hours, ?UploadedFile $photo, ?string $note): Entry
+    public function recordAndComplete(Contact $by, BoardJob $job, array $lines, ?UploadedFile $photo): array
     {
-        $this->taker($by, $job, 'Only the person who took the job can claim it.');
-        $this->inState($job, JobState::Taken, 'Only a job you have taken can be claimed.');
+        return $this->withPhoto($photo, fn (?string $path): array => DB::transaction(fn (): array => [
+            $this->lines->handle($by, ['task_id' => $job->task_id], $lines),
+            $this->finish($by, $job, $path),
+        ], 3));
+    }
 
-        $path = $photo?->store('workhours/board-photos', 'local');
+    /** Completes a job whose hours are recorded already, or that took none. */
+    public function complete(Contact $by, BoardJob $job, ?UploadedFile $photo): BoardJob
+    {
+        return $this->withPhoto($photo, fn (?string $path): BoardJob => DB::transaction(fn (): BoardJob => $this->finish($by, $job, $path), 3));
+    }
 
+    /**
+     * The job is done on the last day with hours on it, or today when it has none, and its task closes: nobody
+     * checks it (#462, #476).
+     */
+    private function finish(Contact $by, BoardJob $job, ?string $photoPath): BoardJob
+    {
+        $locked = $this->locked($job);
+        $this->taker($by, $locked, 'Only the person who took the job can complete it.');
+        $this->live($locked);
+        $this->inState($locked, JobState::Taken, 'Only a job you have taken can be completed.');
+
+        $last = Entry::query()->where('task_id', $locked->task_id)->whereNull('withdrawn_at')->max('work_date');
+        $locked->state = JobState::Done;
+        $locked->setAttribute('finished_on', is_string($last) ? substr($last, 0, 10) : BendDate::today()->toDateString());
+        $locked->claim_photo_path = $photoPath;
+        $locked->save();
+
+        $task = $locked->task;
+        $task->status = TaskStatus::Closed;
+        $task->closed_by = $by->id;
+        $task->closed_at = now();
+        $task->save();
+
+        return $locked;
+    }
+
+    /**
+     * Puts a completed job back in the hands of whoever did it, or on the board when they are no longer on the register.
+     * Its hours stay; its photo showed the finished work, so it goes (#476).
+     */
+    public function reopen(Contact $by, BoardJob $job): BoardJob
+    {
+        [$reopened, $photo] = DB::transaction(function () use ($by, $job): array {
+            $locked = $this->locked($job);
+            if (Gate::forUser($by)->denies('reopen-wh-job', $locked)) {
+                throw new AuthorizationException('Only the person who did the job, the group\'s convenor or an officer reopens it.');
+            }
+            $task = $locked->task;
+            if (! $locked->isDone() || $locked->getAttribute('withdrawn_at') !== null || $task->getAttribute('withdrawn_at') !== null) {
+                throw ValidationException::withMessages(['job' => 'Only a completed job can be reopened.']);
+            }
+            if ($task->project->completed_at !== null || $task->project->withdrawn_at !== null) {
+                throw ValidationException::withMessages(['job' => 'The job\'s project is completed. Reopen the project first.']);
+            }
+            if ($task->project->group->withdrawn_at !== null) {
+                throw ValidationException::withMessages(['job' => 'The job\'s group is withdrawn, so it takes no open jobs.']);
+            }
+
+            $photo = $locked->claim_photo_path;
+            $here = $locked->taker !== null && $locked->taker->withdrawn_at === null;
+            $locked->state = $here ? JobState::Taken : JobState::Open;
+            if (! $here) {
+                $locked->taken_by_contact_id = null;
+                $locked->taken_at = null;
+            }
+            $locked->finished_on = null;
+            $locked->claimed_at = null;
+            $locked->claim_entry_id = null;
+            $locked->claim_photo_path = null;
+            $locked->save();
+
+            $task->status = TaskStatus::Listed;
+            $task->closed_by = null;
+            $task->closed_at = null;
+            $task->save();
+
+            return [$locked, $photo];
+        }, 3);
+
+        if ($photo !== null) {
+            Storage::disk('local')->delete($photo);
+        }
+
+        return $reopened;
+    }
+
+    /**
+     * Keeps the photo, if any, on the private disk under a random name, before the work's transaction; it goes again
+     * when the work is refused.
+     *
+     * @template T
+     *
+     * @param  Closure(?string): T  $work
+     * @return T
+     */
+    private function withPhoto(?UploadedFile $photo, Closure $work): mixed
+    {
+        $path = $photo?->store('workhours/board-photos', 'local') ?: null;
         try {
-            return DB::transaction(function () use ($by, $job, $finishedOn, $hours, $note, $path) {
-                $locked = $this->locked($job);
-                $this->live($locked);
-                $this->taker($by, $locked, 'Only the person who took the job can claim it.');
-                $this->inState($locked, JobState::Taken, 'Only a job you have taken can be claimed.');
-
-                $entry = $this->record->handle($by, [
-                    'task_id' => $locked->task_id,
-                    'work_date' => $finishedOn,
-                    'hours' => $hours,
-                    'note' => $note,
-                ], allowBoard: true);
-
-                $locked->state = JobState::Done;
-                $locked->claimed_at = now();
-                $locked->claim_entry_id = $entry->id;
-                $locked->claim_photo_path = $path;
-                $locked->save();
-
-                return $entry;
-            });
+            return $work($path);
         } catch (Throwable $e) {
-            if ($path !== null && $path !== false) {
+            if ($path !== null) {
                 Storage::disk('local')->delete($path);
             }
             throw $e;
@@ -157,49 +232,8 @@ class BoardJobs
     }
 
     /**
-     * Takes a claim back: withdraws its hours with the reason and gives the job back to whoever took it, who can claim
-     * it again or give it back. For the claimer while the date can be recorded, and for an officer (the withdraw-entry
-     * gate says who); the board has no other check on a claim (#462).
-     */
-    public function takeBack(Contact $by, Entry $entry, string $reason): void
-    {
-        $photo = DB::transaction(function () use ($by, $entry, $reason): ?string {
-            $locked = BoardJob::query()->where('claim_entry_id', $entry->id)->lockForUpdate()->first();
-            $claim = Entry::query()->lockForUpdate()->findOrFail($entry->id);
-            if ($claim->withdrawn_at !== null) {
-                throw ValidationException::withMessages(['entry' => 'These hours were withdrawn already.']);
-            }
-            $bill = $this->billed->billedForEntry($claim);
-            if ($bill !== null) {
-                $this->billed->refuse($bill, 'entry', 'Taking back the claimed hours');
-            }
-            $claim->withdraw($reason);
-            if ($locked === null || ! $locked->isDone()) {
-                return null;
-            }
-
-            $photo = $locked->claim_photo_path;
-            $locked->state = JobState::Taken;
-            $locked->claimed_at = null;
-            $locked->claim_entry_id = null;
-            $locked->claim_photo_path = null;
-            $locked->checked_by = $by->id;
-            $locked->checked_at = now();
-            $locked->check_note = $reason;
-            $locked->save();
-
-            return $photo;
-        });
-
-        // The photo belonged to the claim that was taken back; it must not stay behind unreachable.
-        if ($photo !== null) {
-            Storage::disk('local')->delete($photo);
-        }
-    }
-
-    /**
      * Withdraws a job that is open or taken, with its board task, so it leaves the board and takes no hours.
-     * The poster or the group's managers may; the claim of a done one is taken back first.
+     * The poster or the group's managers may; a completed one is reopened first.
      */
     public function withdraw(Contact $by, BoardJob $job, string $reason): void
     {
@@ -218,7 +252,7 @@ class BoardJobs
         DB::transaction(function () use ($job, $reason) {
             $locked = $this->locked($job);
             $state = in_array($locked->state, [JobState::Open, JobState::Taken], true) ? $locked->state : JobState::Open;
-            $this->inState($locked, $state, 'Only an open or taken job can be withdrawn. Take back the hours of a finished one first.');
+            $this->inState($locked, $state, 'Only an open or taken job can be withdrawn. Reopen a completed one first.');
 
             // The state is saved first: withdraw() refuses a model with unsaved changes.
             $locked->state = JobState::Withdrawn;
@@ -226,13 +260,13 @@ class BoardJobs
             $locked->withdraw($reason);
 
             $task = $locked->task;
-            if ($task->withdrawn_at === null) {
+            if ($task->getAttribute('withdrawn_at') === null) {
                 $task->withdraw($reason);
             }
         });
     }
 
-    /** A new taker starts clean: the note on a claim taken back was for someone else. */
+    /** A new taker starts clean: the note on a claim taken back, from before #476, was for someone else. */
     private function clearCheck(BoardJob $job): void
     {
         $job->checked_by = null;
@@ -291,8 +325,8 @@ class BoardJobs
     }
 
     /**
-     * Refuses a job that can no longer be taken or claimed (see BoardJob::scopeLive). Giving a job back
-     * and taking a claim back stay possible, so a job under a finished project or group can be settled.
+     * Refuses a job that can no longer be taken or completed (see BoardJob::scopeLive). Giving a job back
+     * stays possible, so a job under a finished project or group can be settled.
      */
     private function live(BoardJob $job): void
     {
@@ -304,7 +338,7 @@ class BoardJobs
     private function inState(BoardJob $job, JobState $state, string $problem): void
     {
         $task = $job->relationLoaded('task') ? $job->task : $job->task()->first();
-        $usable = $job->withdrawn_at === null && $task !== null && $task->withdrawn_at === null && $task->status === TaskStatus::Listed;
+        $usable = $job->withdrawn_at === null && $task !== null && $task->getAttribute('withdrawn_at') === null && ($job->isDone() || $task->status === TaskStatus::Listed);
         if (! $usable || $job->state !== $state) {
             throw ValidationException::withMessages(['job' => $usable ? $problem : 'This job is withdrawn or no longer listed.']);
         }

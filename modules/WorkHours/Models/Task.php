@@ -95,8 +95,8 @@ class Task extends Model
     }
 
     /**
-     * Board tasks whose job is still to be done: open or taken, as the job board has them. Hours go on one by
-     * claiming the job, never straight, so scopeOpen() leaves them out and only pages that show work list them (#445).
+     * Board tasks whose job is still to be done: open or taken, as the job board has them. Only the person who took one
+     * records hours on it, so scopeOpen() leaves them out and pages that show a group's work ask for them (#445).
      *
      * @param  Builder<static>  $query
      */
@@ -107,6 +107,23 @@ class Task extends Model
                 /** @var Builder<BoardJob> $job */
                 $job->live()->whereIn('state', [JobState::Open, JobState::Taken]);
             });
+    }
+
+    /**
+     * What the person can record hours on: every open task, and the jobs they took from the board (#476).
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeRecordableBy(Builder $query, Contact $person): void
+    {
+        $query->where(function (Builder $either) use ($person): void {
+            /** @var Builder<Task> $either */
+            $either->where(fn (Builder $open) => $open->scopes('open'))
+                ->orWhere(fn (Builder $board) => $board->where('is_board', true)->whereHas('boardJob', function (Builder $job) use ($person): void {
+                    /** @var Builder<BoardJob> $job */
+                    $job->live()->where('state', JobState::Taken)->where('taken_by_contact_id', $person->id);
+                }));
+        });
     }
 
     /** Where an entry may be moved to (#417): open, in a group that is not withdrawn. One rule for the service and the picker. */
