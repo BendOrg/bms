@@ -67,7 +67,7 @@
                                                 <input type="hidden" name="entry_ids[]" value="{{ $entry->id }}">
                                                 <x-button variant="secondary" size="sm">Accept</x-button>
                                             </form>
-                                            @if (in_array($entry->worker_contact_id, $answering, true) && (! isset($questions[$entry->id]) || $questions[$entry->id]->answered_at !== null))
+                                            @if (in_array($entry->worker_contact_id, $askable, true) && (! isset($questions[$entry->id]) || $questions[$entry->id]->answered_at !== null))
                                                 <x-workhours::ask-about-entry :entry="$entry" :again="isset($questions[$entry->id])" />
                                             @endif
                                         @endcan

@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Entries;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
@@ -10,6 +11,7 @@ use Modules\WorkHours\Mail\SendWorkHoursMail;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\EntryQuestion;
 use Modules\WorkHours\Obligations\BilledPeriods;
+use Modules\WorkHours\Obligations\PeriodCalendar;
 
 /**
  * Asks the person who did the work about a possible double, and takes their answer (#452). An officer does not
@@ -18,7 +20,11 @@ use Modules\WorkHours\Obligations\BilledPeriods;
  */
 final class EntryQuestions
 {
-    public function __construct(private readonly BilledPeriods $billed) {}
+    public function __construct(
+        private readonly BilledPeriods $billed,
+        private readonly DoubleCheck $doubles,
+        private readonly PeriodCalendar $calendar,
+    ) {}
 
     public function ask(Contact $by, Entry $entry, string $question): EntryQuestion
     {
@@ -37,9 +43,17 @@ final class EntryQuestions
             if ($answerers->isEmpty()) {
                 throw self::refused('This person has no log-in to answer with. Talk to them, then correct or withdraw the entry for them.');
             }
+            // A question opens the entry to its person past the cut-off, so nobody asks themselves, and only a possible
+            // double is asked about.
+            if ($answerers->contains(fn (Contact $person): bool => $person->id === $by->id)) {
+                throw self::refused('You would be asking yourself. Another officer asks about this entry.');
+            }
             $bill = $this->billed->billedForEntry($current);
             if ($bill !== null) {
                 $this->billed->refuse($bill, 'question', 'Asking about this entry');
+            }
+            if (! $this->isPossibleDouble($current)) {
+                throw self::refused('This entry is not a possible double any more.');
             }
 
             $asked = new EntryQuestion;
@@ -66,6 +80,14 @@ final class EntryQuestions
 
             $question->forceFill(['answer' => $answer, 'answered_by' => $by->id, 'answered_at' => now()])->save();
         });
+    }
+
+    private function isPossibleDouble(Entry $entry): bool
+    {
+        $period = $this->calendar->containing(CarbonImmutable::parse($entry->getAttribute('work_date')));
+
+        return collect($this->doubles->waiting($period))
+            ->contains(fn (array $group): bool => $group['entries']->contains('id', $entry->id));
     }
 
     private static function refused(string $message): ValidationException

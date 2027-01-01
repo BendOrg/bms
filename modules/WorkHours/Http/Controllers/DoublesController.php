@@ -25,21 +25,23 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
  */
 class DoublesController extends Controller
 {
-    public function index(string $start, PeriodCalendar $calendar, DoubleCheck $doubles, PolicySettings $settings): View
+    public function index(Request $request, string $start, PeriodCalendar $calendar, DoubleCheck $doubles, PolicySettings $settings): View
     {
         Gate::authorize('view-wh-periods');
         $period = $calendar->fromKey($start);
         $groups = $doubles->waiting($period);
         $entries = collect($groups)->flatMap(fn (array $group) => $group['entries'])->unique('id');
 
+        $answerers = $entries->pluck('worker')->unique('id')->mapWithKeys(fn (Contact $worker): array => [$worker->id => EntryAnswerers::of($worker)]);
+
         return view('workhours::periods.doubles', [
             'period' => $period,
             'periods' => $calendar->choicesFor($period),
             'groups' => $groups,
             'questions' => $this->questions($entries->pluck('id')->all()),
-            // Whose entries an officer asks about; the others have nobody who can log in to answer (#452).
-            'answering' => $entries->pluck('worker')->unique('id')
-                ->filter(fn (Contact $worker): bool => EntryAnswerers::of($worker)->isNotEmpty())->pluck('id')->all(),
+            // Whose entries have someone who can log in to answer, and whom of them the viewer may ask: not themselves (#452).
+            'answering' => $answerers->filter(fn ($people): bool => $people->isNotEmpty())->keys()->all(),
+            'askable' => $answerers->filter(fn ($people): bool => $people->isNotEmpty() && ! $people->contains('id', $request->user()->id))->keys()->all(),
             'maxHours' => Format::hours(WorkHoursRules::forPeriod($period, $settings)->maxHoursPerDay),
         ]);
     }

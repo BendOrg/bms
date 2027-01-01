@@ -255,3 +255,30 @@ it('keeps the typed question and answer out of the audit trail in clear', functi
     expect($rows)->toHaveCount(2)
         ->and($rows->map(fn (AuditEntry $row) => json_encode($row->getAttributes()))->implode(' '))->not->toContain('Made-up secret');
 });
+
+it('lets no officer ask themselves, for their own hours or those of someone they look after', function () {
+    $officer = eqOfficer();
+    [, $own] = eqPair($officer);
+    $child = Contact::factory()->withoutLogin()->create(['first_name' => 'Terry', 'last_name' => 'Tenant']);
+    CarerLink::factory()->create(['contact_id' => $child->id, 'carer_contact_id' => $officer->id, 'from' => '2020-01-01']);
+    [, $looked] = eqPair($child);
+
+    $this->actingAs($officer)->get(EQ_DOUBLES)->assertOk()->assertDontSee('Ask about it');
+    foreach ([$own, $looked] as $entry) {
+        $this->actingAs($officer)->post("/work-hours/entries/{$entry->id}/ask", ['question' => 'Made-up'])
+            ->assertSessionHasErrors(['question' => 'You would be asking yourself. Another officer asks about this entry.']);
+    }
+    expect(EntryQuestion::query()->count())->toBe(0);
+
+    eqAsk(eqOfficer('finance-team'), $own);
+    expect(EntryQuestion::query()->sole()->entry_id)->toBe($own->id);
+});
+
+it('asks only about a possible double', function () {
+    $person = Contact::factory()->inGroup('residents')->create();
+    $entry = Entry::factory()->create(['worker_contact_id' => $person->id, 'work_date' => '2027-01-15', 'hours' => 2]);
+
+    $this->actingAs(eqOfficer())->post("/work-hours/entries/{$entry->id}/ask", ['question' => 'Made-up'])
+        ->assertSessionHasErrors(['question' => 'This entry is not a possible double any more.']);
+    expect(EntryQuestion::query()->count())->toBe(0);
+});
