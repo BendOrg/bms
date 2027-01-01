@@ -8,6 +8,7 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2027-01-01 | Staging's data from the older import is converted in place, by a one-off command, instead of importing again: the groups, members and roles typed in for the review stay. For this alone a stored work-hours period may move to another policy version, and never on production. | #454 |
 | 2027-01-01 | A system admin may accept their own request to join a community group; the audit trail names them as the one who accepted it. Everyone else still needs someone else's answer, and nobody changes their own access groups. | #452, `modules/Groups/Members/Memberships.php` |
 | 2027-01-01 | The lot's owner confirms or withdraws a stay someone recorded for themselves there, asked by email and on the home page. An officer may still do it, and does where no owner can log in. A stay past its expected end is asked about once by email: the owner moves the person out or changes the expected end. Tenants have no expected end, so nobody is asked about them. | #452, `modules/Register/Occupancy/StaysToSettle.php` |
 | 2027-01-01 | Closing a task and completing a project ask first and can be undone: whoever manages a group's tasks finds them under *Closed tasks and projects* and reopens them. Hours on closed work always count, so reopening changes no hours and no bill. | #452, `modules/WorkHours/Http/Controllers/ClosedWorkController.php` |

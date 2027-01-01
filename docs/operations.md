@@ -430,6 +430,21 @@ The script rebuilds the config cache and asks the server whether the settings ab
 
 Log in as the import admin straight away and set up two-step log-in. Then put the reviewers who need the officers' pages in their access groups on the *Access groups* page. A reviewer who does not live on or own a lot was imported without a log-in and has to be given one. The auditors' group only reads, so somebody in Residents has to leave that group before joining it. To add a reviewer later, add the address to `BMS_STAGING_MAIL_TO` and rebuild the config cache as in "Changing `.env` on a running site".
 
+#### Converting an older import without a wipe
+
+Staging was filled before the import learned to name a task after each description (#442) and to set up organisations, their deal and the old rate (#448, #449, #451). Importing again would delete what the reviewers have typed in, so a one-off command converts the imported data in place instead (#454). Groups, members, roles, two-step set-ups and hours recorded since the import stay as they are. An owner who becomes an organisation loses their log-in. Run it once, on the server, and not while a deploy is running:
+
+```bash
+cd ~/bms-staging.bend.org.au || exit
+PHP=/usr/local/bin/php
+$PHP current/artisan wh:convert-old-import --old-rate=20 --new-rate-from=2020-07-01 --check
+$PHP current/artisan down --retry=60
+$PHP current/artisan wh:convert-old-import --old-rate=20 --new-rate-from=2020-07-01
+$PHP current/artisan up
+```
+
+Both runs ask which organisation has the work hours deal. The first writes nothing and lists what would change. The second takes a backup, then converts, which took half a minute on our own machine. If it stops part way, run it again before opening the site: it does only what is left. To undo it, restore the backup it took ("Restoring a backup"). The command refuses production, and goes when the review ends.
+
 When the review ends, wipe it:
 
 1. In the staging `.env`, change `SEED_PASSWORD`, set `BMS_STAGING_MAIL_TO` to the people testing with made-up data (or to nothing), and rebuild the config cache as in "Changing `.env` on a running site". This comes first because the reset gives the made-up log-ins, one of them a system admin, the password it finds there.

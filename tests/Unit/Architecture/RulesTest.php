@@ -46,7 +46,7 @@ const NOT_WITHDRAWN_MODELS = [
     'Modules\Core\Models\PolicyVersionSetting',  // written once with its version, never changed
     'Modules\Register\Models\OwnerChange',       // a log of what owners and residents changed, only checked
     'Modules\WorkHours\Models\PeriodBillLine',   // written once with its period's billing mark
-    'Modules\WorkHours\Models\WhPeriod',         // a minted period, never changed or withdrawn
+    'Modules\WorkHours\Models\WhPeriod',         // a minted period, never withdrawn; its version changes only in staging's one-off conversion (#454)
 ];
 
 /** The access-group keys only seed data may name (StarterGroups, seeders, factories, tests). */
