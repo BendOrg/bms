@@ -305,3 +305,8 @@ it('sorts the breakdown inside a focus group card by hours, most first (#415)', 
     preg_match('/<details class="group\/fold.*?<\/details>/s', $html, $card);
     expect($card[0])->toMatch('/Care of Grounds.*?14.*?On the group itself.*?9.*?Building.*?5.*?Fire.*?2/s');
 });
+
+it('leads back from the unapproved tasks to the period overview (#452)', function () {
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/unapproved')->assertOk()
+        ->assertSee('href="/work-hours/periods/2027-01-01"', false)->assertSee('Period overview');
+});
