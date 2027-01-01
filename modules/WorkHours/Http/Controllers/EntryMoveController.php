@@ -22,7 +22,7 @@ class EntryMoveController extends Controller
 
         $data = $request->validate(['task_id' => ['required', 'integer', 'exists:wh_tasks,id']], [
             'task_id.required' => 'Pick the task to move the entry to.',
-            'task_id.exists' => 'Pick an approved task that is still open.',
+            'task_id.exists' => 'Pick a task that is still open.',
         ]);
 
         $from = $entry->task_id;

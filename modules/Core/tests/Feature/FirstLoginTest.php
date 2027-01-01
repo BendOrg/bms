@@ -97,7 +97,7 @@ it('does not ask about the starter groups when a group exists already', function
 it('makes all the starter groups or none, and never a group with only some of its ticks', function () {
     // The Admin Team's own tick fails part-way through.
     AccessGroupAbility::creating(function (AccessGroupAbility $row) {
-        if ($row->ability === 'receive-task-review-emails') {
+        if ($row->ability === 'review-tasks') {
             throw new RuntimeException('Made-up failure');
         }
     });

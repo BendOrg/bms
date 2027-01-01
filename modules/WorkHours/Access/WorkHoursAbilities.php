@@ -20,15 +20,13 @@ class WorkHoursAbilities
     public static function register(AbilityRegistry $registry): void
     {
         $registry->add(
-            new AbilityDefinition('record-own-hours', WorkHoursServiceProvider::KEY, 'Record my own hours', 'Record hours one worked, and withdraw one\'s own entries while their date can still be recorded.', true, selfService: true),
+            new AbilityDefinition('record-own-hours', WorkHoursServiceProvider::KEY, 'Record my own hours', 'Record hours one worked, and correct or withdraw one\'s own entries while their date can still be recorded.', true, selfService: true),
             new AbilityDefinition('record-for-others', WorkHoursServiceProvider::KEY, 'Record hours for others', 'Record hours that someone else worked.', true),
-            new AbilityDefinition('add-task', WorkHoursServiceProvider::KEY, 'Add tasks', 'Add a task to a group\'s project, for its convenors to approve.', true, selfService: true),
+            new AbilityDefinition('add-task', WorkHoursServiceProvider::KEY, 'Add tasks', 'Add a task to a group\'s project.', true, selfService: true),
             new AbilityDefinition('use-board', WorkHoursServiceProvider::KEY, 'Use the job board', 'Post, take, give back and claim jobs on the job board.', true, selfService: true),
-            new AbilityDefinition('manage-any-group-tasks', WorkHoursServiceProvider::KEY, 'Manage every group\'s tasks', 'Approve, decline and close tasks, and run projects and board jobs, for any group.', true),
-            new AbilityDefinition('manage-wh-member-tasks', WorkHoursServiceProvider::KEY, 'Manage tasks of groups one belongs to', 'Approve, decline and close tasks, and run projects and board jobs, for a group one is a current member of.', true, selfService: true),
-            new AbilityDefinition('review-tasks', WorkHoursServiceProvider::KEY, 'Decline late tasks', 'Decline a task even after its hours can no longer be recorded.', true),
-            new AbilityDefinition('receive-task-review-emails', WorkHoursServiceProvider::KEY, 'Get emails about tasks with no convenor', 'Get the email about a new task when its group has no other convenor to ask.', false),
-            new AbilityDefinition('check-wh-lone-member-jobs', WorkHoursServiceProvider::KEY, 'Check a lone member\'s board jobs', 'Check a board job that the only current member of its own group did.', true),
+            new AbilityDefinition('manage-any-group-tasks', WorkHoursServiceProvider::KEY, 'Manage every group\'s tasks', 'Close and reopen tasks, and run projects and board jobs, for any group.', true),
+            new AbilityDefinition('manage-wh-member-tasks', WorkHoursServiceProvider::KEY, 'Manage tasks of groups one belongs to', 'Close and reopen tasks, and run projects and board jobs, for a group one is a current member of.', true, selfService: true),
+            new AbilityDefinition('review-tasks', WorkHoursServiceProvider::KEY, 'Decline tasks', 'Decline any group\'s task, so its hours no longer count, and put a declined task back.', true),
             new AbilityDefinition('view-any-board-photo', WorkHoursServiceProvider::KEY, 'See every board photo', 'See the photo sent with any claimed board job.', false),
             new AbilityDefinition('view-wh-periods', WorkHoursServiceProvider::KEY, 'See hours periods', 'See each period\'s hours, the shortfall list and possible doubles.', false),
             new AbilityDefinition('view-wh-households', WorkHoursServiceProvider::KEY, 'See who did what', 'See the tasks each household and each person did in a period, by name.', false, requires: ['view-wh-periods']),
@@ -40,12 +38,11 @@ class WorkHoursAbilities
             new AbilityDefinition('manage-exemptions', WorkHoursServiceProvider::KEY, 'Manage exemptions', 'Add and withdraw exemptions from work hours.', true, requires: ['view-exemptions']),
             new AbilityDefinition('manage-paper-sheets', WorkHoursServiceProvider::KEY, 'Enter paper sheets', 'Enter, check and withdraw handed-in paper sheets, and print anyone\'s sheet.', true),
             new AbilityDefinition('withdraw-any-entry', WorkHoursServiceProvider::KEY, 'Withdraw any entry', 'Withdraw an entry from a paper sheet or the job board, or one of a person who cannot log in to answer for it, whenever it was worked.', true),
-            new AbilityDefinition('move-wh-entries', WorkHoursServiceProvider::KEY, 'Move entries to another task', 'Move anyone\'s entry to another approved task, in a period that is not billed.', true, requires: ['view-wh-periods']),
+            new AbilityDefinition('move-wh-entries', WorkHoursServiceProvider::KEY, 'Move entries to another task', 'Move anyone\'s entry to another open task, in a period that is not billed.', true, requires: ['view-wh-periods']),
             new AbilityDefinition('manage-group-tasks', WorkHoursServiceProvider::KEY, 'Manage a group\'s tasks', 'Every group\'s tasks, or those of a current group one is a member of.', true, objectRule: true),
             new AbilityDefinition('withdraw-entry', WorkHoursServiceProvider::KEY, 'Withdraw an entry', 'An entry from paper, the job board or a person who cannot log in, one\'s own online entry while its date can still be recorded, or one\'s own entry that an officer asked about.', true, objectRule: true),
             new AbilityDefinition('answer-wh-entry', WorkHoursServiceProvider::KEY, 'Answer for an entry', 'The person who did the work, or a carer when they cannot log in, while an officer\'s question about it is open.', true, objectRule: true),
-            new AbilityDefinition('correct-wh-entry', WorkHoursServiceProvider::KEY, 'Correct an entry', 'Whoever may answer for it, or an officer for a person who cannot log in. Never a job-board claim.', true, objectRule: true),
-            new AbilityDefinition('check-board-job', WorkHoursServiceProvider::KEY, 'Check a board job', 'The group\'s managers, never the person who did the job.', true, objectRule: true),
+            new AbilityDefinition('correct-wh-entry', WorkHoursServiceProvider::KEY, 'Correct an entry', 'One\'s own online entry while its date can still be recorded, whoever may answer for it, or an officer for a person who cannot log in. Never a job-board claim.', true, objectRule: true),
             new AbilityDefinition('withdraw-board-job', WorkHoursServiceProvider::KEY, 'Withdraw a board job', 'Its poster, or the group\'s managers.', true, objectRule: true),
             new AbilityDefinition('view-board-photo', WorkHoursServiceProvider::KEY, 'See a board photo', 'The group\'s managers, the person who did the job, and whoever sees every photo.', false, objectRule: true),
         );
@@ -75,7 +72,7 @@ class WorkHoursAbilities
                 return false;
             }
 
-            return Gate::forUser($user)->allows('answer-wh-entry', $entry) || self::settlesFor($user, $entry);
+            return self::ownStillOpen($user, $entry) || Gate::forUser($user)->allows('answer-wh-entry', $entry) || self::settlesFor($user, $entry);
         });
 
         // An officer does not withdraw the hours of someone who can answer for them: they ask (#452). Left to an officer
@@ -93,37 +90,9 @@ class WorkHoursAbilities
             if (! self::isBoardClaim($entry) && Gate::forUser($user)->allows('answer-wh-entry', $entry)) {
                 return true;
             }
-            if ($entry->paper_sheet_id !== null || Gate::forUser($user)->denies('record-own-hours')) {
-                return false;
-            }
-            // A board claim is taken back only through the board ("not finished"), never withdrawn by its claimer.
-            if (self::isBoardClaim($entry)) {
-                return false;
-            }
-            $own = (int) $entry->entered_by === $user->id
-                || ($user->withdrawn_at === null && (int) $entry->worker_contact_id === $user->id);
 
-            return $own && app(RecordingWindow::class)->allows(CarbonImmutable::parse($entry->work_date), CarbonImmutable::now());
+            return self::ownStillOpen($user, $entry);
         });
-        // Checking a claimed board job (done or not finished): the group's managers, never the person
-        // who did the job. When the job's doer is the group's only current member, nobody else in it could check
-        // it, so check-wh-lone-member-jobs may.
-        Gate::define('check-board-job', function (Contact $user, BoardJob $job) {
-            if (self::didJob($user, $job) || Gate::forUser($user)->denies('use-board')) {
-                return false;
-            }
-            $job->loadMissing('task.project.group');
-            $group = $job->task->project->group;
-            if (Gate::forUser($user)->allows('manage-group-tasks', $group)) {
-                return true;
-            }
-
-            return $group->withdrawn_at === null
-                && Gate::forUser($user)->allows('check-wh-lone-member-jobs')
-                && $job->taken_by_contact_id !== null
-                && self::isLoneMember((int) $job->taken_by_contact_id, $group);
-        });
-
         // Withdrawing a board job: its poster, or the group's managers; only someone who uses the board.
         Gate::define('withdraw-board-job', function (Contact $user, BoardJob $job) {
             if (Gate::forUser($user)->denies('use-board')) {
@@ -153,6 +122,22 @@ class WorkHoursAbilities
         return $entry->withdrawn_at !== null;
     }
 
+    /**
+     * An online entry the user worked or entered, while its date can still be recorded: theirs to correct or withdraw
+     * (#462), a board claim too, which gives the job back.
+     */
+    public static function ownStillOpen(Contact $user, Entry $entry): bool
+    {
+        if ($entry->paper_sheet_id !== null || Gate::forUser($user)->denies('record-own-hours')) {
+            return false;
+        }
+        // Whoever typed it in puts a slip right too, but once an officer asked about it only the person may answer (#462).
+        $own = ($user->withdrawn_at === null && (int) $entry->worker_contact_id === $user->id)
+            || ((int) $entry->entered_by === $user->id && ! $entry->questions()->open()->exists());
+
+        return $own && app(RecordingWindow::class)->allows(CarbonImmutable::parse($entry->work_date), CarbonImmutable::now());
+    }
+
     /** A claim is always an entry on its job's board task, so the task says it. */
     private static function isBoardClaim(Entry $entry): bool
     {
@@ -171,12 +156,6 @@ class WorkHoursAbilities
         }
 
         return self::groups()->isMember($user->id, $group);
-    }
-
-    /** Whether the person is the group's only current member: nobody else could check what they did. */
-    private static function isLoneMember(int $contactId, Group $group): bool
-    {
-        return self::groups()->memberIds($group) === [$contactId];
     }
 
     /** Whether the user is the person who took (and so did) the board job. */

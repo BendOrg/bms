@@ -109,12 +109,11 @@ class Task extends Model
             });
     }
 
-    /** Where an entry may be moved to (#417): open, approved by a reviewer, in a group that is not withdrawn. One rule for the service and the picker. */
+    /** Where an entry may be moved to (#417): open, in a group that is not withdrawn. One rule for the service and the picker. */
     public function scopeMoveTarget(Builder $query): void
     {
         $this->scopeOpen($query);
-        $query->whereNotNull('approved_at')
-            ->whereHas('project.group', Groups::onlyCurrent(...));
+        $query->whereHas('project.group', Groups::onlyCurrent(...));
     }
 
     /** "Group › project › task": how pages name a task. Needs the project and its group loaded to stay cheap. */

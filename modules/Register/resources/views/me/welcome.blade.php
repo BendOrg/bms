@@ -38,7 +38,7 @@
         {{-- Its buttons are forms of their own, so it cannot sit inside the details form. --}}
         <x-card tone="teal" class="mt-4 max-w-xl">
             <x-section-heading tone="orange">Groups you're part of</x-section-heading>
-            @include('groups::partials.my-groups', ['groups' => $groups, 'memberOf' => $memberOf, 'waiting' => $waiting, 'roleGroups' => $roleGroups, 'person' => $person, 'isSelf' => true])
+            @include('groups::partials.my-groups', ['groups' => $groups, 'memberships' => $memberships, 'roleGroups' => $roleGroups, 'person' => $person, 'isSelf' => true])
         </x-card>
     @endif
 @endsection

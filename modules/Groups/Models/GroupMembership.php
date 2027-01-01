@@ -94,6 +94,13 @@ class GroupMembership extends Model
         $this->save();
     }
 
+    /** Takes back a last day given by leaving: the membership runs on as before (#460). The caller holds the row's lock. */
+    public function carryOn(): void
+    {
+        $this->until_date = null;
+        $this->save();
+    }
+
     /** @return BelongsTo<Contact, $this> */
     public function contact(): BelongsTo
     {

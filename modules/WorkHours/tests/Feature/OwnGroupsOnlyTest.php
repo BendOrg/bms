@@ -4,7 +4,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Board\JobState;
+use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
@@ -12,7 +15,7 @@ use Modules\WorkHours\Models\Task;
 use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
-// Hours go on the tasks of the worker's own groups only, on the day of the work (#394).
+// Hours go on any group's tasks, and whoever works for a group becomes a member from the day of the work (#460, #462).
 
 beforeEach(function () {
     Mail::fake();
@@ -32,6 +35,13 @@ function ogTasks(): array
     ];
 }
 
+/** @return list<string> the person's memberships of the task's group, as from/until */
+function ogSpans(Contact $person, Task $task): array
+{
+    return GroupMembership::query()->whereNull('withdrawn_at')->where('contact_id', $person->id)->where('group_id', $task->project->group_id)
+        ->orderBy('from_date')->get()->map(fn (GroupMembership $m) => $m->from_date->toDateString().'/'.$m->until_date?->toDateString())->all();
+}
+
 function ogResident(): Contact
 {
     $person = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
@@ -41,85 +51,115 @@ function ogResident(): Contact
     return $person;
 }
 
-it('lists only the tasks and projects of a resident\'s own groups on Record time', function () {
-    [$pruning, $lathe] = ogTasks();
-    $me = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01');
-
-    $this->actingAs($me)->get('/work-hours/record')->assertOk()
-        ->assertSee('Made-up pruning')->assertSee('Made-up trees')
-        ->assertDontSee('Made-up lathe work')->assertDontSee('Made-up tools');
-});
-
-it('refuses hours on a task of a group the worker is not in, and takes them on their own group\'s', function () {
-    [$pruning, $lathe] = ogTasks();
-    $me = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01');
-
-    $this->actingAs($me)->post('/work-hours/record', ['task_id' => $lathe->id, 'work_date' => '2027-01-15', 'hours' => '2'])
-        ->assertSessionHasErrors(['task_id' => $me->name.' was not a member of Made-up Workshop on that day. Pick a task of one of their groups, or add them to the group first.']);
-    expect(Entry::query()->count())->toBe(0);
-
-    $this->actingAs($me)->post('/work-hours/record', ['task_id' => $pruning->id, 'work_date' => '2027-01-15', 'hours' => '2'])->assertSessionHasNoErrors();
-    expect(Entry::query()->sole()->task_id)->toBe($pruning->id);
-});
-
-it('counts the membership on the day of the work, not today', function () {
-    [$pruning] = ogTasks();
-    $joined = GroupsFixture::member($pruning->project->group, ogResident(), '2027-01-10');
-    $left = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01', '2027-01-05');
-
-    $this->actingAs($joined)->post('/work-hours/record', ['task_id' => $pruning->id, 'work_date' => '2027-01-09', 'hours' => '1'])->assertSessionHasErrors('task_id');
-    $this->actingAs($joined)->post('/work-hours/record', ['task_id' => $pruning->id, 'work_date' => '2027-01-10', 'hours' => '1'])->assertSessionHasNoErrors();
-
-    $this->actingAs($left)->post('/work-hours/record', ['task_id' => $pruning->id, 'work_date' => '2027-01-05', 'hours' => '1'])->assertSessionHasNoErrors();
-    $this->actingAs($left)->post('/work-hours/record', ['task_id' => $pruning->id, 'work_date' => '2027-01-06', 'hours' => '1'])->assertSessionHasErrors('task_id');
-
-    expect(Entry::query()->count())->toBe(2);
-});
-
-it('refuses a new task in a project of a group the worker is not in', function () {
-    [$pruning, $lathe] = ogTasks();
-    $me = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01');
-
-    $this->actingAs($me)->post('/work-hours/record', ['project_id' => $lathe->project_id, 'new_task_name' => 'Made-up sharpening', 'work_date' => '2027-01-15', 'hours' => '1'])
-        ->assertSessionHasErrors('task_id');
-    expect(Task::query()->where('name', 'Made-up sharpening')->exists())->toBeFalse();
-});
-
-it('shows a resident in no group where to ask to join', function () {
+it('lists every group\'s tasks on Record time, also to a resident in no group', function () {
     ogTasks();
 
     $this->actingAs(ogResident())->get('/work-hours/record')->assertOk()
-        ->assertSee('You are not a member of any group yet')
-        ->assertDontSee('Made-up pruning')->assertDontSee('Made-up lathe work');
+        ->assertSee('Made-up pruning')->assertSee('Made-up trees')->assertSee('Made-up lathe work')->assertSee('Made-up tools')
+        ->assertSee('that makes you a member from that day')->assertDontSee('You are not a member of any group yet');
 });
 
-it('lets someone who records for others see every group, and still checks the worker\'s groups', function () {
+it('takes hours on a task of a group the worker is not in, and makes them a member from that day', function () {
     [$pruning, $lathe] = ogTasks();
-    $staff = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
-    $worker = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01');
+    $me = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01');
 
-    $this->actingAs($staff)->get('/work-hours/record')->assertOk()->assertSee('Made-up pruning')->assertSee('Made-up lathe work');
+    $this->actingAs($me)->post('/work-hours/record', ['task_id' => $lathe->id, 'work_date' => '2027-01-15', 'hours' => '2'])->assertSessionHasNoErrors()
+        ->assertSessionHas('status', "Recorded 2 hours on 15 January 2027. You're now a member of Made-up Workshop too.");
+    expect(Entry::query()->sole()->task_id)->toBe($lathe->id)->and(ogSpans($me, $lathe))->toBe(['2027-01-15/']);
+
+    // In the group already: nothing changes, and nothing is said about it. An earlier day moves the start.
+    $this->post('/work-hours/record', ['task_id' => $lathe->id, 'work_date' => '2027-01-16', 'hours' => '1'])->assertSessionHas('status', 'Recorded 1 hours on 16 January 2027.');
+    $this->post('/work-hours/record', ['task_id' => $lathe->id, 'work_date' => '2027-01-10', 'hours' => '1'])->assertSessionHasNoErrors();
+    expect(ogSpans($me, $lathe))->toBe(['2027-01-10/']);
+});
+
+it('adds no member when the entry is refused, or when a job from the board is claimed', function () {
+    [, $lathe] = ogTasks();
+    $me = ogResident();
+    $this->actingAs($me)->post('/work-hours/record', ['task_id' => $lathe->id, 'work_date' => '2027-01-15', 'hours' => '40'])->assertSessionHasErrors('hours');
+    expect(ogSpans($me, $lathe))->toBe([]);
+
+    $job = BoardJob::factory()->create(['task_id' => Task::factory()->board()->create(['project_id' => $lathe->project_id])->id, 'state' => JobState::Taken, 'taken_by_contact_id' => $me->id]);
+    $this->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '1'])->assertSessionHasNoErrors();
+    expect(ogSpans($me, $lathe))->toBe([]);
+});
+
+it('makes someone who left a member again for the later day they worked', function () {
+    [$pruning] = ogTasks();
+    $left = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01', '2027-01-05');
+
+    $this->actingAs($left)->post('/work-hours/record', ['task_id' => $pruning->id, 'work_date' => '2027-01-05', 'hours' => '1'])->assertSessionHasNoErrors();
+    expect(ogSpans($left, $pruning))->toBe(['2020-01-01/2027-01-05']);
+    $this->post('/work-hours/record', ['task_id' => $pruning->id, 'work_date' => '2027-01-08', 'hours' => '1'])->assertSessionHasNoErrors();
+    expect(ogSpans($left, $pruning))->toBe(['2020-01-01/2027-01-05', '2027-01-08/']);
+});
+
+it('takes a new task in another group\'s project too, and joins that group', function () {
+    [, $lathe] = ogTasks();
+    $me = ogResident();
+
+    $this->actingAs($me)->post('/work-hours/record', ['task_id' => 'new', 'project_id' => $lathe->project_id, 'new_task_name' => 'Made-up sharpening', 'work_date' => '2027-01-15', 'hours' => '1'])
+        ->assertSessionHasNoErrors();
+    expect(Task::query()->where('name', 'Made-up sharpening')->exists())->toBeTrue()->and(ogSpans($me, $lathe))->toBe(['2027-01-15/']);
+});
+
+it('makes the worker, not the officer who records for them, a member', function () {
+    [, $lathe] = ogTasks();
+    $staff = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
+    $worker = ogResident();
 
     $this->actingAs($staff)->post('/work-hours/record', ['task_id' => $lathe->id, 'worker_contact_id' => $worker->id, 'work_date' => '2027-01-15', 'hours' => '2'])
-        ->assertSessionHasErrors('task_id');
-    $this->actingAs($staff)->post('/work-hours/record', ['task_id' => $pruning->id, 'worker_contact_id' => $worker->id, 'work_date' => '2027-01-15', 'hours' => '2'])
-        ->assertSessionHasNoErrors();
-    expect(Entry::query()->sole()->worker_contact_id)->toBe($worker->id);
+        ->assertSessionHasNoErrors()->assertSessionHas('status', "Recorded 2 hours on 15 January 2027. {$worker->name} is now a member of Made-up Workshop too.");
+    expect(Entry::query()->sole()->worker_contact_id)->toBe($worker->id)
+        ->and(ogSpans($worker, $lathe))->toBe(['2027-01-15/'])->and(ogSpans($staff, $lathe))->toBe([]);
 });
 
-it('lists only the sheet person\'s groups on a paper sheet, and refuses a line on another group\'s task', function () {
+it('makes someone who has left Bend a member for the day they worked only', function () {
+    [$pruning] = ogTasks();
+    $gone = Contact::factory()->create();
+    Occupancy::factory()->create(['contact_id' => $gone->id, 'moved_in' => '2020-01-01', 'moved_out' => '2027-01-17']);
+
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->post('/work-hours/record', ['task_id' => $pruning->id, 'worker_contact_id' => $gone->id, 'work_date' => '2027-01-15', 'hours' => '2'])
+        ->assertSessionHasNoErrors();
+    expect(ogSpans($gone, $pruning))->toBe(['2027-01-15/2027-01-15']);
+});
+
+it('lists every group\'s tasks on a paper sheet, and a line makes the sheet\'s person a member', function () {
     [$pruning, $lathe] = ogTasks();
     $treasurer = Contact::factory()->inGroup('finance-team')->create();
     $person = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01');
     $this->actingAs($treasurer)->post('/work-hours/paper', ['contact_id' => $person->id, 'received_date' => '2027-01-15', 'hours_on_sheet' => '3'])->assertSessionHasNoErrors();
     $sheet = PaperSheet::query()->sole();
 
-    $this->actingAs($treasurer)->get('/work-hours/paper/'.$sheet->id)->assertOk()
-        ->assertSee('Made-up pruning')->assertDontSee('Made-up lathe work');
+    $this->get('/work-hours/paper/'.$sheet->id)->assertOk()->assertSee('Made-up pruning')->assertSee('Made-up lathe work');
+    $this->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $lathe->id, 'work_date' => '2027-01-10', 'hours' => '1'])->assertSessionHasNoErrors();
+    expect(Entry::query()->sole()->task_id)->toBe($lathe->id)->and(ogSpans($person, $lathe))->toBe(['2027-01-10/']);
+});
 
-    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $lathe->id, 'work_date' => '2027-01-10', 'hours' => '1'])
-        ->assertSessionHasErrors('task_id');
-    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $pruning->id, 'work_date' => '2027-01-10', 'hours' => '1'])
-        ->assertSessionHasNoErrors();
-    expect(Entry::query()->sole()->task_id)->toBe($pruning->id);
+it('lets a member start a project from Record time, without approval, and someone outside the group not (#460)', function () {
+    [$pruning] = ogTasks();
+    $empty = GroupsFixture::team('Made-up Bees', $pruning->project->group);
+    $me = GroupsFixture::member($empty, ogResident(), '2020-01-01');
+
+    $this->actingAs($me)->get('/work-hours/record')->assertOk()
+        ->assertSee('data-dialog-open="add-project"', false)->assertSee('value="'.$empty->id.'"', false);
+    $this->post('/work-hours/projects', ['group_id' => $empty->id, 'name' => 'Made-up hives', 'back' => 'record', 'dialog' => 'add-project'])
+        ->assertRedirect('/work-hours/record')->assertSessionHasNoErrors();
+    $project = Project::query()->where('name', 'Made-up hives')->sole();
+    $this->get('/work-hours/record')->assertSee('Made-up hives');
+
+    // The hours go on a task of it at once.
+    $this->post('/work-hours/record', ['task_id' => 'new', 'project_id' => $project->id, 'new_task_name' => 'Made-up hive check', 'work_date' => '2027-01-15', 'hours' => '1'])->assertSessionHasNoErrors();
+    expect(Task::query()->where('name', 'Made-up hive check')->exists())->toBeTrue();
+
+    $this->actingAs(ogResident())->post('/work-hours/projects', ['group_id' => $empty->id, 'name' => 'Made-up other'])->assertForbidden();
+});
+
+it('offers Join on Task lists by each group one is not in (#460)', function () {
+    [$pruning, $lathe] = ogTasks();
+    $me = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01');
+
+    $this->actingAs($me)->get('/work-hours/tasks')->assertOk()
+        ->assertSee('action="'.route('groups.join', $lathe->project->group_id, false).'"', false)
+        ->assertDontSee('action="'.route('groups.join', $pruning->project->group_id, false).'"', false);
 });

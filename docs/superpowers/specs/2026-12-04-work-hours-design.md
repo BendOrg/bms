@@ -129,6 +129,8 @@ The module's own tables are new. Every model records audit entries and is withdr
 
 ## Allow first, review later
 
+> Changed on 1 January 2027 (#460, #462, `docs/decisions.md`): nobody approves a task or checks a claimed job, no email goes out about a new task, only officers decline a task, and hours can go on any group's task, which makes the person a member. Where the text below says otherwise, the decisions win.
+
 When someone adds a task, or posts a job on the board, it is listed at once and hours can be recorded against it. BMS emails the convenors of the task's group, leaving out the person who added it; a group with no other convenor sends the email to the Secretary. The email names the task, the group, who added it and its scope, and links to the task list, where a convenor can:
 
 1. approve it: BMS records who approved it and when, and it no longer shows as new,
@@ -175,7 +177,7 @@ Exemptions (builder's call): the decision reference is short free text (up to 80
 4. **Period overview** (`/work-hours/periods/{start}`): the lots with their people, totals, and links to the shortfall list and the possible doubles. A lot with several households lists its people by household; on a private lot each household says how many hours are missing or over, since its hours help no other household (#450).
 5. **Shortfall list** (`/work-hours/periods/{start}/shortfall`): the bills to enter in MYOB, one line per payer and lot: payer, lot, hours short, amount, and a description listing whose hours.
 6. **Possible doubles**: same person, day and task groups not yet looked at, and days over the maximum; withdraw the wrong line or keep all.
-7. **Unapproved tasks** (`/work-hours/periods/{start}/unapproved`), a report for the GM: the total hours recorded in the period against tasks nobody approved, then each such task with its group, project, when it was added, its hours and how many people recorded them. It names no one, because it goes before the whole meeting; the Treasurer can follow a task to its entries if needed. The period overview shows the total with a link.
+7. (Removed in #462: the report on unapproved tasks.) **Unapproved tasks** (`/work-hours/periods/{start}/unapproved`), a report for the GM: the total hours recorded in the period against tasks nobody approved, then each such task with its group, project, when it was added, its hours and how many people recorded them. It names no one, because it goes before the whole meeting; the Treasurer can follow a task to its entries if needed. The period overview shows the total with a link.
 8. **Work-hours summary** (`/work-hours/periods/{start}/summary`), the GM dashboard described below.
 9. **Exemptions**, **Paper sheets** (with a printable sheet of 14 lines and this period's task codes), and the **Job board** (open jobs, my jobs, claim, check).
 

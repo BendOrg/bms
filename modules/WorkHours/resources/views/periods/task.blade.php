@@ -8,9 +8,6 @@
 
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <x-back-link href="{{ route('wh.periods.tasks', $period->key(), false) }}#group-{{ $headId }}">Tasks this period</x-back-link>
-        @can('view-wh-reports')
-            <x-back-link href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks</x-back-link>
-        @endcan
     </div>
     <x-help class="mb-4 max-w-3xl">The entries on this task that count in this period, and the withdrawn ones struck through. This page is for staff only; the GM reports name nobody.</x-help>
 

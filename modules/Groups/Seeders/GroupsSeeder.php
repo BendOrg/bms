@@ -5,10 +5,8 @@ namespace Modules\Groups\Seeders;
 use Illuminate\Database\Seeder;
 use Modules\Core\Models\Contact;
 use Modules\Core\Seeders\SeedGuard;
-use Modules\Groups\Members\JoinNotifier;
 use Modules\Groups\Members\Memberships;
 use Modules\Groups\Models\Group;
-use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Roles\Role;
 use Modules\Groups\Roles\Roles;
 use Modules\Groups\Tree\GroupTree;
@@ -19,7 +17,7 @@ use RuntimeException;
  * the Coordination Committee with its three officers and its representatives (for Land, Social, Technical and a
  * made-up housing association), the focus groups Land, Social and Built Environment, the teams under them and
  * the Finance Team and Energy Resilience under the committee. Built Environment has neither a convenor nor a
- * representative, Greywater is convened by the person who represents Social, and one request to join waits.
+ * representative, Greywater is convened by the person who represents Social.
  * The group names are Bend's own; every person is made up, taken from Core's seeded log-ins. It is built through
  * the services the pages use, so the seeded shape is one their rules allow. It runs before the register, whose
  * made-up residents do not exist yet. Run CoreSeeder first. Skips when groups already exist.
@@ -53,7 +51,7 @@ class GroupsSeeder extends Seeder
         $technical = $tree->add('team', 'Technical', $built->id);
         $greywater = $tree->add('team', 'Greywater', $built->id);
         $tree->add('team', 'Fire systems', $built->id);
-        $careOfGround = $tree->add('team', 'Care of Ground', $built->id);
+        $tree->add('team', 'Care of Ground', $built->id);
         $tree->add('team', 'Finance Team', $committee->id);
         $tree->add('team', 'Energy Resilience', $committee->id);
 
@@ -68,15 +66,7 @@ class GroupsSeeder extends Seeder
         $association->details_confirmed_at = now();
         $association->save();
 
-        // The same services as the pages, but a request to join sends no mail: these people are made up.
-        $memberships = new Memberships(new class extends JoinNotifier
-        {
-            public function __construct() {}
-
-            public function requested(GroupMembership $request): void {}
-
-            public function answered(GroupMembership $request, bool $accepted): void {}
-        });
+        $memberships = new Memberships;
         $roles = new Roles($memberships);
         $by = $person('admin-team');
 
@@ -96,6 +86,5 @@ class GroupsSeeder extends Seeder
         $roles->give($person('bookkeepers'), $technical, Role::Convenor, $by);
 
         $memberships->add($person('auditors'), $technical, $by);
-        $memberships->ask($person('auditors'), $careOfGround);
     }
 }

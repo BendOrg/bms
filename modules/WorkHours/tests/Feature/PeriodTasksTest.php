@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
 use Modules\WorkHours\Models\Entry;
@@ -24,7 +23,7 @@ function ptHours(Task $task, float $hours, string $date = '2027-01-10'): Entry
     return Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $person->id, 'credit_contact_id' => $person->id, 'hours' => $hours, 'work_date' => $date]);
 }
 
-/** @return array{Task, Task, Task} a team task (6 h, 2 entries) under Gardens, a group task (2 h) under Hall, an unapproved task (1 h) under Hall */
+/** @return array{Task, Task, Task} a team task (6 h, 2 entries) under Gardens, a group task (2 h) under Hall, another (1 h) under Hall */
 function ptScene(): array
 {
     $gardens = Group::factory()->create(['name' => 'Gardens']);
@@ -32,7 +31,7 @@ function ptScene(): array
     $team = Group::factory()->create(['name' => 'Orchard crew', 'kind' => 'team', 'parent_id' => $gardens->id]);
     $prune = Task::factory()->create(['name' => 'Prune', 'project_id' => Project::factory()->create(['group_id' => $team->id, 'name' => 'Trees'])->id]);
     $paint = Task::factory()->create(['name' => 'Paint', 'project_id' => Project::factory()->create(['group_id' => $hall->id, 'name' => 'Roof'])->id]);
-    $sweep = Task::factory()->state(['approved_by' => null, 'approved_at' => null])->create(['name' => 'Sweep', 'project_id' => $paint->project_id]);
+    $sweep = Task::factory()->create(['name' => 'Sweep', 'project_id' => $paint->project_id]);
     ptHours($prune, 4);
     ptHours($prune, 2);
     ptHours($paint, 2);
@@ -41,7 +40,7 @@ function ptScene(): array
     return [$prune, $paint, $sweep];
 }
 
-it('lists every task with hours this period under its focus group, most hours first', function () {
+it('lists every task with hours this period under its focus group, the groups with most hours first', function () {
     [$prune, $paint, $sweep] = ptScene();
 
     $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())->get('/work-hours/periods/2027-01-01/tasks')
@@ -56,6 +55,21 @@ it('lists every task with hours this period under its focus group, most hours fi
         ->and($heads[0]['tasks'][0]['entries'])->toBe(2)
         ->and($heads[1]['tasks'][0]['task']->id)->toBe($paint->id)
         ->and($heads[1]['tasks'][1]['task']->id)->toBe($sweep->id);
+});
+
+it('lists a group\'s tasks alphabetically, whatever the case and the hours (#461)', function () {
+    [, $paint] = ptScene();
+    $hall = $paint->project->group;
+    $crew = Group::factory()->create(['name' => 'Kitchen crew', 'kind' => 'team', 'parent_id' => $hall->id]);
+    $task = fn (string $project, string $name, Group $group) => Task::factory()->create(['name' => $name, 'project_id' => Project::query()->firstWhere(['name' => $project, 'group_id' => $group->id])->id ?? Project::factory()->create(['group_id' => $group->id, 'name' => $project])->id]);
+    foreach ([['Roof', 'patch the gutter', $hall, 9], ['General jobs', 'Zips', $hall, 1], ['General', 'tidy', $hall, 1], ['General', 'Answer mail', $hall, 1], ['Bench', 'Oil', $crew, 1]] as [$project, $name, $group, $hours]) {
+        ptHours($task($project, $name, $group), $hours);
+    }
+
+    $heads = collect(PeriodTasks::for(app(PeriodCalendar::class)->fromKey('2027-01-01')))->keyBy('head');
+    expect(array_column($heads['Hall']['tasks'], 'path'))->toBe([
+        'General › Answer mail', 'General › tidy', 'General jobs › Zips', 'Kitchen crew › Bench › Oil', 'Roof › Paint', 'Roof › patch the gutter', 'Roof › Sweep',
+    ]);
 });
 
 it('folds each group, with its hours and tasks beside the name (#458)', function () {
@@ -116,16 +130,3 @@ it('leaves out a task whose hours do not count, so its totals agree with the GM 
     'declined' => [['status' => 'declined']],
     'withdrawn' => [['withdrawn_at' => '2027-01-15 10:00:00', 'withdrawal_reason' => 'Made-up reason']],
 ]);
-
-it('links a task\'s entries page to the unapproved tasks only for someone who may read the reports', function (array $abilities, bool $linked) {
-    [$prune] = ptScene();
-    $group = AccessGroup::factory()->create(['name' => 'Period viewers']);
-    foreach ($abilities as $ability) {
-        $group->tick($ability, null);
-    }
-    $viewer = Contact::factory()->inNoGroup()->create();
-    $group->addMember($viewer, $viewer);
-
-    $html = $this->actingAs($viewer)->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk()->getContent();
-    expect(str_contains($html, 'href="/work-hours/periods/2027-01-01/unapproved"'))->toBe($linked);
-})->with([[['view-wh-periods'], false], [['view-wh-periods', 'view-wh-reports'], true]]);

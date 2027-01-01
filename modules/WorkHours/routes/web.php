@@ -40,7 +40,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/projects/{project}/reopen', [ProjectController::class, 'reopen'])->name('wh.projects.reopen');
     Route::post('/work-hours/projects/{project}/rename', [ProjectController::class, 'rename'])->name('wh.projects.rename');
     Route::post('/work-hours/projects/{project}/tasks', [TaskListController::class, 'store'])->name('wh.projects.tasks.store');
-    Route::post('/work-hours/tasks/{task}/approve', [TaskListController::class, 'approve'])->name('wh.tasks.approve');
     Route::post('/work-hours/tasks/{task}/decline', [TaskListController::class, 'decline'])->name('wh.tasks.decline');
     Route::post('/work-hours/tasks/{task}/reinstate', [TaskListController::class, 'reinstate'])->name('wh.tasks.reinstate');
     Route::post('/work-hours/tasks/{task}/close', [TaskListController::class, 'close'])->name('wh.tasks.close');
@@ -64,7 +63,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/entries/{entry}/move', EntryMoveController::class)->whereNumber('entry')->name('wh.entries.move');
     Route::post('/work-hours/doubles/keep', [DoublesController::class, 'keep'])->name('wh.doubles.keep');
     Route::get('/work-hours/reports', [ReportController::class, 'current'])->name('wh.reports.current');
-    Route::get('/work-hours/periods/{start}/unapproved', [ReportController::class, 'unapproved'])->name('wh.periods.unapproved');
     Route::get('/work-hours/periods/{start}/summary', [ReportController::class, 'summary'])->name('wh.periods.summary');
     Route::get('/work-hours/paper/print', [PaperSheetController::class, 'print'])->name('wh.paper.print');
     Route::get('/work-hours/paper', [PaperSheetController::class, 'index'])->name('wh.paper.index');
@@ -81,8 +79,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/board/{job}/take', [BoardController::class, 'take'])->whereNumber('job')->name('wh.board.take');
     Route::post('/work-hours/board/{job}/give-back', [BoardController::class, 'giveBack'])->whereNumber('job')->name('wh.board.give-back');
     Route::post('/work-hours/board/{job}/claim', [BoardController::class, 'claim'])->whereNumber('job')->name('wh.board.claim');
-    Route::post('/work-hours/board/{job}/done', [BoardController::class, 'done'])->whereNumber('job')->name('wh.board.done');
-    Route::post('/work-hours/board/{job}/not-finished', [BoardController::class, 'notFinished'])->whereNumber('job')->name('wh.board.not-finished');
     Route::post('/work-hours/board/{job}/withdraw', [BoardController::class, 'withdraw'])->whereNumber('job')->name('wh.board.withdraw');
     Route::get('/work-hours/files/{kind}/{id}', UploadController::class)->whereNumber('id')->name('wh.files.show');
 });

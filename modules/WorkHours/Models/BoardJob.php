@@ -85,14 +85,10 @@ class BoardJob extends Model
         return $this->state === JobState::Taken;
     }
 
-    public function isClaimed(): bool
-    {
-        return $this->state === JobState::Claimed;
-    }
-
+    /** Claimed, so done: nobody checks it (#462). */
     public function isDone(): bool
     {
-        return $this->state === JobState::Done;
+        return in_array($this->state, [JobState::Done, JobState::Claimed], true);
     }
 
     public function overEstimate(): bool

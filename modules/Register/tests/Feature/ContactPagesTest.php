@@ -15,7 +15,6 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Members\GroupMemberships;
-use Modules\Groups\Members\Memberships;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
@@ -511,7 +510,7 @@ it('offers no tick for the committee, and accepts a waiting request when its gro
     $person = Contact::factory()->create();
     $cc = GroupsFixture::committee();
     $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
-    $request = app(Memberships::class)->ask($person, $team);
+    $request = GroupMembership::factory()->create(['contact_id' => $person->id, 'group_id' => $team->id, 'state' => 'requested']);
 
     $this->get("/contacts/{$person->id}/edit")->assertOk()->assertSee('name="groups[]" value="'.$team->id.'"', false)->assertDontSee('name="groups[]" value="'.$cc->id.'"', false);
     $this->patch("/contacts/{$person->id}/edit", [

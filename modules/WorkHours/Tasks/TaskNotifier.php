@@ -2,58 +2,18 @@
 
 namespace Modules\WorkHours\Tasks;
 
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Mail\Mailable;
-use Modules\Core\Access\Access;
-use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
-use Modules\Groups\Api\Groups;
-use Modules\Groups\Models\Group;
 use Modules\WorkHours\Mail\SendWorkHoursMail;
-use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Task;
 
 /**
- * Emails the convenors about a new task and the workers about a declined one.
+ * Emails the workers about a declined task.
  * A mail that fails is audited, never thrown: the task is saved either way.
  */
 class TaskNotifier
 {
-    public function __construct(private readonly Groups $groups, private readonly Access $access) {}
-
-    /**
-     * The log-ins of the group's current convenors, leaving out $except; when that leaves nobody, the
-     * group's other current members; and when that leaves nobody, those who hold
-     * receive-task-review-emails (never a system admin as such).
-     *
-     * @return Collection<int, Contact>
-     */
-    public function recipients(Group $group, Contact $except): Collection
-    {
-        foreach ([$this->groups->convenorIds($group), $this->groups->memberIds($group)] as $ids) {
-            $users = $this->reachable()->whereIn('id', $ids)->where('id', '!=', $except->id)->get();
-            if ($users->isNotEmpty()) {
-                return $users;
-            }
-        }
-
-        return $this->reachable()
-            ->whereIn('id', $this->access->holders('receive-task-review-emails')->modelKeys())
-            ->where('id', '!=', $except->id)
-            ->get();
-    }
-
-    public function added(Task $task): void
-    {
-        $task->loadMissing('project.group', 'addedBy');
-
-        foreach ($this->recipients($task->project->group, $task->addedBy) as $user) {
-            $this->send($user, new TaskAdded($task), $task);
-        }
-    }
-
     /**
      * One mail per person, however many lines and roles they have on the task. Each says whose hours
      * they were: the reader's own, ones they worked that counted for someone else, or those of someone
@@ -65,7 +25,6 @@ class TaskNotifier
 
         $entries = $task->entries()->whereNull('withdrawn_at')->get(['worker_contact_id', 'credit_contact_id']);
         $ids = $entries->flatMap(fn ($entry) => [$entry->worker_contact_id, $entry->credit_contact_id])->filter()->unique()->values()->all();
-        // Having a log-in does not matter here; it does for convenors, who are asked to act in BMS.
         $contacts = Contact::query()->whereIn('id', $ids)->whereNull('withdrawn_at')->get()->keyBy('id');
 
         /** @var array<int, array{to: Contact, own: bool, workedFor: array<int, Contact>, lookedAfter: array<int, Contact>}> $letters */
@@ -99,17 +58,6 @@ class TaskNotifier
             $pages = array_filter($letter['workedFor'] + $lookedAfter, fn (Contact $person) => $to->isCarerOf($person));
             $this->send($to, new TaskDeclined($task, $letter['own'], array_values($letter['workedFor']), array_values($lookedAfter), array_values($pages)), $task);
         }
-    }
-
-    /**
-     * Convenors and the task reviewers are written to as themselves, and only while they can sign in to act.
-     *
-     * @return Builder<Contact> log-ins that are switched on and not withdrawn
-     */
-    private function reachable(): Builder
-    {
-        return Contact::query()->where('active', true)->whereNull('withdrawn_at')
-            ->where('login', '!=', LoginKind::None->value)->orderBy('id');
     }
 
     /** Puts the mail on the queue; it goes once the caller's transaction commits (#204). */

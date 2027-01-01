@@ -3,7 +3,7 @@
 @section('content')
     <x-page-heading>Job board</x-page-heading>
 
-    <x-help class="mb-4 max-w-3xl">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once, and the group checks the job afterwards. <a href="{{ route('wh.board.mine', [], false) }}" class="font-semibold">My jobs</a></x-help>
+    <x-help class="mb-4 max-w-3xl">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once. <a href="{{ route('wh.board.mine', [], false) }}" class="font-semibold">My jobs</a></x-help>
 
     @if ($canPost && $groups->isNotEmpty())
         <div class="mb-4 flex flex-wrap gap-2">
@@ -34,53 +34,6 @@
                 </form>
             </x-dialog>
         </div>
-    @endif
-
-    @if ($toCheck->isNotEmpty())
-        <x-section-heading tone="amber" id="to-check-heading">To check</x-section-heading>
-        <x-help class="mb-2">These jobs are claimed and the hours count already. Mark a job done, or say it is not finished yet with a note: that takes the hours back off and gives the job back to the person who took it.</x-help>
-        <x-table labelledby="to-check-heading">
-            <thead>
-                <tr><th>Group</th><th>Job</th><th>Claimed</th><th>Check</th></tr>
-            </thead>
-            <tbody>
-                @foreach ($toCheck as $job)
-                    <tr id="job-{{ $job->id }}">
-                        <td>{{ $job->task->project->group->label() }}</td>
-                        <td>
-                            <b>{{ $job->task->name }}</b>
-                            @if ($job->details !== null)<x-help as="span" class="block">{{ $job->details }}</x-help>@endif
-                        </td>
-                        <td class="text-sm">
-                            {{ $job->taker?->name }}:
-                            @hours($job->claimEntry?->hours) hours @if ($job->est_hours !== null)(estimated @hours($job->est_hours))@endif @if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-muted">(more hours claimed than estimated)</span>@endif,
-                            finished @date($job->claimEntry?->work_date)
-                            @if ($job->claimEntry?->note !== null)<span class="block">{{ $job->claimEntry->note }}</span>@endif
-                            @if ($job->claim_photo_path !== null)<x-photo class="mt-1" id="job-photo-{{ $job->id }}" :src="route('wh.files.show', ['kind' => 'board-photo', 'id' => $job->id], false)" alt="Photo of {{ $job->task->name }}" :viewable="! str_ends_with(strtolower($job->claim_photo_path), '.heic')" />@endif
-                        </td>
-                        <td>
-                            <div class="flex flex-col gap-2">
-                                <form method="POST" action="{{ route('wh.board.done', $job->id, false) }}">
-                                    @csrf
-                                    <x-button size="sm">Done</x-button>
-                                </form>
-                                <x-dialog id="not-finished-{{ $job->id }}" title="Not finished yet: {{ $job->task->name }}" trigger="Not finished yet" button>
-                                    <form method="POST" action="{{ route('wh.board.not-finished', $job->id, false) }}" class="flex flex-col gap-3">
-                                        @csrf
-                                        <input type="hidden" name="dialog" value="not-finished-{{ $job->id }}">
-                                        <x-field name="note" personal-note label="What is still to do" required maxlength="255" full :returned="old('dialog') === 'not-finished-'.$job->id" />
-                                        <x-form-actions>
-                                            <x-button size="sm">Send it back</x-button>
-                                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-                                        </x-form-actions>
-                                    </form>
-                                </x-dialog>
-                            </div>
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </x-table>
     @endif
 
     <x-section-heading id="open-jobs-heading">Open jobs</x-section-heading>

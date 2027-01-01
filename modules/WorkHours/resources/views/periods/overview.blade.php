@@ -24,9 +24,6 @@
         @can('view-wh-households')
             <x-button variant="secondary" size="sm" href="{{ route('wh.periods.households', $period->key(), false) }}">Tasks by household</x-button>
         @endcan
-        @can('view-wh-reports')
-            <x-button variant="secondary" size="sm" href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Unapproved tasks <x-badge :kind="$unapprovedTotal > 0 ? 'warn' : 'muted'">@hours($unapprovedTotal) h</x-badge></x-button>
-        @endcan
         <x-button variant="secondary" size="sm" href="{{ route('wh.periods.doubles', $period->key(), false) }}">Possible doubles <x-badge :kind="$doublesWaiting > 0 ? 'warn' : 'muted'">{{ $doublesWaiting }}</x-badge></x-button>
         @can('view-wh-reports')
             <x-button variant="secondary" size="sm" href="{{ route('wh.periods.summary', $period->key(), false) }}">GM summary</x-button>

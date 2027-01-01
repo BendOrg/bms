@@ -11,8 +11,6 @@
                 <x-card-title>{{ $job->task->name }}</x-card-title>
                 @if ($job->isTaken())
                     <x-badge>Taken</x-badge>
-                @elseif ($job->isClaimed())
-                    <x-badge kind="warn">Claimed, waiting to be checked</x-badge>
                 @else
                     <x-badge kind="signed">Done</x-badge>
                 @endif
@@ -26,7 +24,7 @@
 
             @if ($job->isTaken())
                 @if ($job->check_note !== null)
-                    <x-flash warn>Not finished yet: {{ $job->check_note }}</x-flash>
+                    <x-flash warn>The claim was taken back: {{ $job->check_note }}</x-flash>
                 @endif
                 <div class="mt-3 flex flex-wrap items-center gap-2">
                     <x-dialog id="claim-job-{{ $job->id }}" title="Claim the job “{{ $job->task->name }}”" trigger="Claim the job" button>
@@ -50,7 +48,11 @@
                     </form>
                 </div>
             @elseif ($job->claimEntry !== null)
-                <p class="mt-2 text-sm">Claimed @hours($job->claimEntry->hours) hours @if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-muted">(more hours claimed than estimated)</span> @endif, finished @date($job->claimEntry->work_date). The hours count already.</p>
+                <p class="mt-2 text-sm">Claimed @hours($job->claimEntry->hours) hours, finished @date($job->claimEntry->work_date). @if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-muted">(more hours claimed than estimated)</span>@endif</p>
+                @if ($job->claim_photo_path !== null)<x-photo class="mt-1" id="job-photo-{{ $job->id }}" :src="route('wh.files.show', ['kind' => 'board-photo', 'id' => $job->id], false)" alt="Photo of {{ $job->task->name }}" :viewable="! str_ends_with(strtolower($job->claim_photo_path), '.heic')" />@endif
+                @can('withdraw-entry', $job->claimEntry)
+                    <div class="mt-2"><x-workhours::take-back-claim :entry="$job->claimEntry" /></div>
+                @endcan
             @endif
         </x-card>
     @empty

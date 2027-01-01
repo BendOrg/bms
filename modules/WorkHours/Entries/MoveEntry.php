@@ -13,7 +13,7 @@ use Modules\WorkHours\Obligations\BilledPeriods;
  * the worker, who it counts for, the date and the hours stay as they were, so the period's figures are the
  * same. It refuses a billed period, a withdrawn entry, an entry whose task does not count (declined or withdrawn:
  * moving it would change the period's figures), a job-board claim, and any task the Move list would not offer:
- * approved and open, in a project and group that are not withdrawn or completed.
+ * open, in a project and group that are not withdrawn or completed.
  */
 final class MoveEntry
 {
@@ -38,9 +38,9 @@ final class MoveEntry
             if ($from->is_board) {
                 throw $this->refused('This entry is a job-board claim, so it stays on its job.');
             }
-            // Approved and open (Task::scopeMoveTarget), the same rule as the Move picker.
+            // Open (Task::scopeMoveTarget), the same rule as the Move picker.
             if (! Task::query()->moveTarget()->whereKey($to->id)->exists()) {
-                throw $this->refused('Pick an approved task that is still open.');
+                throw $this->refused('Pick a task that is still open.');
             }
             $bill = $this->billed->billedForEntry($current);
             if ($bill !== null) {

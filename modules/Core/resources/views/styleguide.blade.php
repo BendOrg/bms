@@ -108,14 +108,14 @@
             <x-card tone="teal">
                 <x-card-title>To-do lines (home page)</x-card-title>
                 <ul class="mt-2 space-y-1">
-                    <x-todo-line href="#">Your request to join Technical is waiting.</x-todo-line>
+                    <x-todo-line href="#">Answer a question about your hours.</x-todo-line>
                     <x-todo-line href="#">A second to-do line.</x-todo-line>
                 </ul>
             </x-card>
             <x-card tone="amber">
                 <x-card-title>Waiting lines (home page)</x-card-title>
                 <ul class="mt-2 space-y-1">
-                    <x-waiting-line href="#" :count="2">Join requests</x-waiting-line>
+                    <x-waiting-line href="#" :count="2">Tasks to approve</x-waiting-line>
                     <x-waiting-line href="#" :count="14">Paper sheets to enter</x-waiting-line>
                 </ul>
             </x-card>

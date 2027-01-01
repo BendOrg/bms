@@ -16,10 +16,7 @@ use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
-use Modules\WorkHours\Board\JobState;
-use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\PaperSheet;
-use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Tests\Support\GroupsFixture;
 use Tests\Support\RemovalFixture;
@@ -68,12 +65,6 @@ it('stays under the query ceiling for a viewer who sees every line', function ()
     RemovalFixture::request(RemovalFixture::person('a@example.test'), RemovalRequest::ASKED);
     RemovalFixture::request(RemovalFixture::person('b@example.test'), RemovalRequest::ASKED);
 
-    // Join requests in three groups.
-    foreach ([$land, $focus[1], $groups[8]] as $group) {
-        app(Memberships::class)->ask(GroupsFixture::resident(), $group);
-        app(Memberships::class)->ask(GroupsFixture::resident(), $group);
-    }
-
     // Three final accounts open.
     foreach (range(1, 3) as $n) {
         $occupancy = Occupancy::factory()->create([
@@ -86,17 +77,6 @@ it('stays under the query ceiling for a viewer who sees every line', function ()
         $account->save();
     }
 
-    // Twenty tasks to approve across five groups, ten claimed board jobs across five groups, three paper sheets.
-    foreach ([$land, $focus[1], $focus[2], $groups[8], $groups[10]] as $group) {
-        $project = Project::factory()->create(['group_id' => $group->id]);
-        Task::factory()->count(4)->create(['project_id' => $project->id, 'approved_by' => null, 'approved_at' => null]);
-        foreach (range(1, 2) as $n) {
-            BoardJob::factory()->create([
-                'task_id' => Task::factory()->board()->create(['project_id' => $project->id])->id,
-                'state' => JobState::Claimed, 'taken_by_contact_id' => GroupsFixture::member($group)->id,
-            ]);
-        }
-    }
     PaperSheet::factory()->count(3)->create();
 
     // Someone in every group but the read-only auditors holds every ability the starters give; they live in a
@@ -114,11 +94,8 @@ it('stays under the query ceiling for a viewer who sees every line', function ()
     $this->actingAs($viewer)->get('/')->assertOk()
         ->assertSeeHtmlInOrder(['Policy drafts to review', '>2<'])
         ->assertSeeHtmlInOrder(['Removal requests to prepare or confirm', '>2<'])
-        ->assertSeeHtmlInOrder(['Land · join requests', '>2<'])
         ->assertSeeHtmlInOrder(['Final accounts to mark done', '>3<'])
-        ->assertSeeHtmlInOrder(['Land · tasks to approve', '>4<'])
         ->assertSeeHtmlInOrder(['Paper sheets to enter', '>3<'])
-        ->assertSeeHtmlInOrder(['Board jobs to check', '>10<'])
         ->assertSee('House 1: 48 h left of 48 h');
 
     // Measured: 62 queries (the period's first read mints it, five of them), with one per kind of line, not per
@@ -135,14 +112,6 @@ it('shows a hand-set leaving user their hours and My details, and nothing their 
         'contact_id' => $pat->id, 'household_id' => Household::factory()->create(['lot_id' => Lot::factory()->create()->id])->id,
         'role' => 'tenant', 'moved_in' => '2020-01-01',
     ]);
-    app(Memberships::class)->ask(GroupsFixture::resident(), $land);
-    app(Memberships::class)->ask($pat, GroupsFixture::focusGroup('Social'));
-    Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $land->id])->id, 'approved_by' => null, 'approved_at' => null]);
-
-    $this->actingAs($pat)->get('/')->assertOk()
-        ->assertSee('Land · join requests')
-        ->assertSee('Land · tasks to approve')
-        ->assertSee('Your request to join Social is waiting.');
 
     // A system admin sets the log-in to Leaving user by hand: the memberships and access groups stay.
     $pat->login = LoginKind::LeavingUser;
@@ -152,9 +121,6 @@ it('shows a hand-set leaving user their hours and My details, and nothing their 
         ->assertSee('24 h left of 24 h')
         ->assertSee('My details')
         ->assertDontSee('For your groups and roles')
-        ->assertDontSee('join requests')
-        ->assertDontSee('tasks to approve')
-        ->assertDontSee('Your request to join')
         ->assertSee('Nothing to do right now.');
 });
 

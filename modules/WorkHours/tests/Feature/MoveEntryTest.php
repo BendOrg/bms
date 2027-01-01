@@ -34,7 +34,7 @@ function meFinance(): Contact
     return Contact::factory()->inGroup('finance-team')->create();
 }
 
-it('moves an entry to another approved task and keeps everything else', function () {
+it('moves an entry to another task and keeps everything else', function () {
     Mail::fake();
     [$entry, $prune, $paint] = meScene();
     $before = $entry->only(['worker_contact_id', 'credit_contact_id', 'work_date', 'hours']);
@@ -86,10 +86,9 @@ it('refuses the same task', function () {
     expect($mine())->toBe($count);
 });
 
-it('refuses an unapproved, declined, closed or withdrawn task or one in a completed project', function (string $kind) {
+it('refuses a declined, closed or withdrawn task or one in a completed project', function (string $kind) {
     [$entry, , $paint] = meScene();
     $target = match ($kind) {
-        'unapproved' => Task::factory()->state(['approved_by' => null, 'approved_at' => null])->create(['project_id' => $paint->project_id, 'status' => 'listed']),
         'declined' => Task::factory()->declined()->create(['project_id' => $paint->project_id]),
         'closed' => Task::factory()->closed()->create(['project_id' => $paint->project_id]),
         'withdrawn' => Task::factory()->create(['project_id' => $paint->project_id, 'withdrawn_at' => now()]),
@@ -99,9 +98,9 @@ it('refuses an unapproved, declined, closed or withdrawn task or one in a comple
     };
 
     $this->actingAs(meFinance())->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $target->id])
-        ->assertSessionHasErrors(['task_id' => 'Pick an approved task that is still open.']);
+        ->assertSessionHasErrors(['task_id' => 'Pick a task that is still open.']);
     expect($entry->fresh()->task_id)->not->toBe($target->id);
-})->with(['unapproved', 'declined', 'closed', 'withdrawn', 'completed', 'board', 'withdrawn group']);
+})->with(['declined', 'closed', 'withdrawn', 'completed', 'board', 'withdrawn group']);
 
 it('lets only those who may move entries see the button and post', function () {
     [$entry, $prune, $paint] = meScene();
@@ -126,7 +125,7 @@ it('lets only those who may move entries see the button and post', function () {
 
 it('shows the Move pop-up per current entry, Withdraw-free, none on a withdrawn entry', function () {
     [$entry, $prune, $paint] = meScene();
-    Task::factory()->state(['approved_by' => null, 'approved_at' => null])->create(['name' => 'Sweep', 'project_id' => $paint->project_id]);
+    Task::factory()->create(['name' => 'Sweep', 'project_id' => $paint->project_id]);
     $other = Entry::factory()->create(['task_id' => $prune->id, 'work_date' => '2027-01-11', 'hours' => 1]);
     $other->withdraw('Mistake');
 
@@ -139,9 +138,9 @@ it('shows the Move pop-up per current entry, Withdraw-free, none on a withdrawn 
         ->assertDontSee('Gardens › Trees › Paint');
 });
 
-it('loads the target list on demand, once per entry, without the current task or unapproved ones', function () {
+it('loads the target list on demand, once per entry, without the current task or closed ones', function () {
     [$entry, $prune, $paint] = meScene();
-    Task::factory()->state(['approved_by' => null, 'approved_at' => null])->create(['name' => 'Sweep', 'project_id' => $paint->project_id]);
+    Task::factory()->closed()->create(['name' => 'Sweep', 'project_id' => $paint->project_id]);
 
     $this->actingAs(meFinance())->get('/work-hours/entries/'.$entry->id.'/move')
         ->assertOk()

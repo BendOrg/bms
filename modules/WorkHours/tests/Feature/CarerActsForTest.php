@@ -16,7 +16,6 @@ use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
-use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -130,16 +129,15 @@ it('offers the person one looks after on the record form', function () {
 it('mails a declined task to both carers of a child with no email, and says whose hours they were', function () {
     Mail::fake();
     $project = Project::factory()->create();
-    $convenor = caTenant();
-    GroupsFixture::convenor($project->group, $convenor);
+    $officer = Contact::factory()->inGroup('finance-team')->create();
     $mum = Contact::factory()->inGroup('residents')->create();
     $dad = Contact::factory()->withoutLogin()->create();
     $child = Contact::factory()->child($mum)->create(['first_name' => 'Kiki', 'last_name' => 'Kid']);
     CarerLink::factory()->create(['contact_id' => $child->id, 'carer_contact_id' => $dad->id, 'from' => '2020-01-01']);
-    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $mum->id, 'approved_by' => null, 'approved_at' => null]);
+    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $mum->id]);
     Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $child->id, 'credit_contact_id' => $child->id, 'work_date' => '2027-01-12']);
 
-    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
+    $this->actingAs($officer)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
 
     Mail::assertSent(TaskDeclined::class, 2);
     Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $m) => $m->hasTo($mum->email));
@@ -194,14 +192,13 @@ it('lets a current carer print the pre-filled paper sheet of the person they loo
 it('sends a carer who worked hours for the child they look after one declined-task mail, about the child\'s record', function () {
     Mail::fake();
     $project = Project::factory()->create();
-    $convenor = caTenant();
-    GroupsFixture::convenor($project->group, $convenor);
+    $officer = Contact::factory()->inGroup('finance-team')->create();
     $mum = Contact::factory()->inGroup('residents')->create();
     $child = Contact::factory()->child($mum)->create(['first_name' => 'Kiki', 'last_name' => 'Kid']);
-    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $mum->id, 'approved_by' => null, 'approved_at' => null]);
+    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $mum->id]);
     Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $mum->id, 'credit_contact_id' => $child->id, 'work_date' => '2027-01-12']);
 
-    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
+    $this->actingAs($officer)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
 
     Mail::assertSent(TaskDeclined::class, 1);
     Mail::assertSent(TaskDeclined::class, function (TaskDeclined $mail) use ($mum, $child) {
@@ -217,14 +214,13 @@ it('sends a carer who worked hours for the child they look after one declined-ta
 it('tells a worker whose hours counted for someone else that they stay on that person\'s record', function () {
     Mail::fake();
     $project = Project::factory()->create();
-    $convenor = caTenant();
-    GroupsFixture::convenor($project->group, $convenor);
+    $officer = Contact::factory()->inGroup('finance-team')->create();
     $worker = caTenant(['first_name' => 'Wanda', 'last_name' => 'Worker']);
     $housemate = caTenant(['first_name' => 'Hal', 'last_name' => 'Housemate']);
-    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $worker->id, 'approved_by' => null, 'approved_at' => null]);
+    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $worker->id]);
     Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $worker->id, 'credit_contact_id' => $housemate->id, 'work_date' => '2027-01-12']);
 
-    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
+    $this->actingAs($officer)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
 
     Mail::assertSent(TaskDeclined::class, 2);
     Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $mail) => $mail->hasTo($worker->email)

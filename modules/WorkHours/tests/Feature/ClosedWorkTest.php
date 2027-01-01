@@ -34,10 +34,10 @@ it('asks before closing a task or completing a project, and says that it can be 
 it('takes a task back in the row it was closed in', function () {
     $task = Task::factory()->create(['project_id' => $this->project->id]);
 
-    $this->actingAs($this->member)->withHeader('HX-Request', 'true')->post("/work-hours/tasks/{$task->id}/close", ['row' => 'task'])
+    $this->actingAs($this->member)->withHeader('HX-Request', 'true')->post("/work-hours/tasks/{$task->id}/close")
         ->assertOk()->assertSee('Closed')->assertSee("/work-hours/tasks/{$task->id}/reopen", false);
-    $this->post("/work-hours/tasks/{$task->id}/reopen", ['row' => 'task'])
-        ->assertOk()->assertSee('Approved')->assertSee("/work-hours/tasks/{$task->id}/close", false);
+    $this->post("/work-hours/tasks/{$task->id}/reopen")
+        ->assertOk()->assertSee('Open')->assertSee("/work-hours/tasks/{$task->id}/close", false);
 
     expect($task->fresh()->status)->toBe(TaskStatus::Listed);
 });

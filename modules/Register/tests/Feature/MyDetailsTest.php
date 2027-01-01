@@ -75,21 +75,20 @@ it('edits own details any time', function () {
     expect($me->phone)->toBe('0400 333 444')->and($me->address)->toBe('1 Example Street');
 });
 
-it('asks, waits and leaves from the groups on My details, and ignores ticks a form still sends', function () {
+it('joins and leaves from the groups on My details, and ignores ticks a form still sends', function () {
     [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now()]);
     $keep = Group::factory()->create(['name' => 'Gardens']);
     $join = Group::factory()->create(['name' => 'Bees']);
     $kept = GroupMembership::factory()->create(['contact_id' => $me->id, 'group_id' => $keep->id]);
 
     // Groups to join are on the groups list now (#417): My details lists only the person's own.
-    $this->actingAs($user)->get('/me')->assertSee('Gardens')->assertSee('Leave')->assertDontSee('Bees')->assertDontSee('Ask to join');
+    $this->actingAs($user)->get('/me')->assertSee('Gardens')->assertSee('Leave')->assertDontSee('Bees')->assertDontSee('/join"', false);
     $this->post(route('groups.join', $join->id, false))->assertRedirect()->assertSessionHasNoErrors();
-    $this->get('/me')->assertSee('Waiting for a convenor');
+    $this->get('/me')->assertSee('Bees')->assertSee('Member since');
 
     // Saving the details changes no membership, whatever groups the form sends.
-    $this->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'groups' => [$join->id]])->assertSessionHasNoErrors();
-    expect(GroupMembership::where('contact_id', $me->id)->open()->count())->toBe(2)
-        ->and(GroupMembership::where('contact_id', $me->id)->where('state', 'current')->where('group_id', $join->id)->exists())->toBeFalse();
+    $this->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'groups' => [Group::factory()->create(['name' => 'Chess'])->id]])->assertSessionHasNoErrors();
+    expect(GroupMembership::where('contact_id', $me->id)->open()->pluck('group_id')->all())->toEqualCanonicalizing([$keep->id, $join->id]);
 
     $this->post(route('groups.leave', $keep->id, false))->assertRedirect()->assertSessionHasNoErrors();
     expect($kept->fresh()->until_date?->toDateString())->toBe(now()->toDateString())->and($kept->fresh()->withdrawn_at)->toBeNull();

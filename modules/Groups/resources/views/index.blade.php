@@ -2,7 +2,7 @@
 @section('title', 'Community groups')
 @section('content')
     <x-page-heading>Community groups</x-page-heading>
-    <x-help class="mb-4 max-w-3xl">The Coordination Committee, its focus groups and their teams, with the people to ask in each. @if ($join !== null) Ask to join any focus group or team here: a convenor of the group answers, and you get an email when they do. Leaving is on My details.@endif @if ($canManage) Here you add a group, rename it and withdraw it; a group's page gives its roles.@endif</x-help>
+    <x-help class="mb-4 max-w-3xl">The Coordination Committee, its focus groups and their teams, with the people to ask in each. @if ($join !== null) Anyone can join any focus group or team: press Join and you're in.@endif @if ($canManage) Here you add a group, rename it and withdraw it; a group's page gives its roles.@endif</x-help>
 
 
     {{-- Adding a group is a button at the top of the list, its form in a pop-up (#393). --}}
@@ -79,7 +79,7 @@
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <p class="text-sm">@include('groups::partials.holders', ['group' => $card['head']])</p>
                         <div class="flex flex-wrap items-center gap-2 text-sm">
-                            {{-- The committee is joined by holding a seat on it, so it is not asked for. --}}
+                            {{-- The committee is joined by holding a seat on it, so it has no Join. --}}
                             @if ($join !== null && ! $card['head']->isCommittee())@include('groups::partials.join', ['group' => $card['head']])@endif
                             <x-button variant="secondary" size="sm" :href="route('groups.show', $card['head']->id, false)">Open the group</x-button>
                         </div>

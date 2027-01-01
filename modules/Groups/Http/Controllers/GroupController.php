@@ -13,7 +13,6 @@ use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Http\Requests\GroupRequest;
 use Modules\Groups\Members\GroupMemberships;
-use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
@@ -57,7 +56,7 @@ class GroupController extends Controller
             'holders' => $holders,
             'counts' => $this->counts(),
             'canManage' => Gate::allows('manage-groups'),
-            'join' => $this->join($user),
+            'join' => GroupMemberships::joining($user),
         ]);
     }
 
@@ -80,19 +79,6 @@ class GroupController extends Controller
             : null;
     }
 
-    /**
-     * Joining moved here from My details (#417): the same buttons, for the user only. A leaving user and the
-     * read-only auditor ask for nothing.
-     *
-     * @return array{memberOf: list<int>, waiting: array<int, int>}|null
-     */
-    private function join(?Contact $user): ?array
-    {
-        return $user !== null && Gate::allows('edit-my-details') && ! $user->isLeavingUser() && $user->withdrawn_at === null
-            ? ['memberOf' => GroupMemberships::groupIds($user), 'waiting' => GroupMemberships::waiting($user)]
-            : null;
-    }
-
     public function store(GroupRequest $request, GroupTree $tree): RedirectResponse
     {
         $data = $request->validated();
@@ -104,7 +90,8 @@ class GroupController extends Controller
     public function show(Request $request, Groups $groups, int $communityGroup): View
     {
         $group = Group::current()->with('parent')->findOrFail($communityGroup);
-        $children = $group->children()->orderBy('name')->get();
+        // Each child's label names its parent, which is the group at hand.
+        $children = $group->children()->orderBy('name')->get()->each(fn (Group $child) => $child->setRelation('parent', $group));
         $teams = $children->where('kind', 'team')->values();
         $today = BendDate::today();
         $held = GroupRole::currentOn($today)->where('group_id', $group->id)->with(['contact', 'representsGroup.parent', 'representsContact'])->orderBy('id')->get();
@@ -124,12 +111,6 @@ class GroupController extends Controller
             'seats' => $group->isCommittee() ? collect(Role::OFFICER_SEATS)->map(fn (Role $seat) => ['label' => $seat->label(), 'holders' => $held->where('role', $seat)->values()]) : collect(),
             'others' => $group->isCommittee() ? $held->where('role', Role::Representative)->values() : $held->where('role', Role::Convenor)->values(),
             'memberships' => $memberships,
-            'requests' => $canManageMembers
-                ? GroupMembership::open()->where('state', MembershipState::Requested->value)->where('group_id', $group->id)->with('contact')->orderBy('id')->get()
-                : collect(),
-            // Someone else answers one's own request to join, except a system admin's (#452).
-            'viewerId' => $request->user()->id,
-            'acceptsOwn' => $request->user()->isSystemAdmin(),
             'canSeeMembers' => $canSeeMembers,
             'canManageMembers' => $canManageMembers,
             'canManageRoles' => $canManageRoles,
@@ -140,7 +121,8 @@ class GroupController extends Controller
             'teams' => $teams,
             'holders' => $teams->isEmpty() ? collect() : $this->holders(),
             'counts' => $teams->isEmpty() ? null : $this->counts(),
-            'join' => $teams->isEmpty() ? null : $this->join($request->user()),
+            'join' => GroupMemberships::joining($request->user()),
+            'viewerId' => $request->user()?->id,
             'newParents' => $group->kind === 'team'
                 ? Group::current()->where(fn ($q) => $q->where('kind', 'committee')->orWhere('kind', 'focus_group'))->whereKeyNot($group->parent_id)->orderBy('kind')->orderBy('name')->get()
                 : collect(),

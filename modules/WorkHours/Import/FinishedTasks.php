@@ -13,7 +13,7 @@ use Modules\WorkHours\Tasks\TaskWords;
 /**
  * The finished tasks the old entries' descriptions become (#442). The old BMS filed entries on groups and projects,
  * never on a task, so what the description says is the task. Entries with the same words in the same project share
- * one. Each is closed, so it takes no new hours, and approved, so its hours are not listed as unapproved. An open
+ * one. Each is closed, so it takes no new hours. An open
  * task of that name set up by hand is left alone.
  */
 final class FinishedTasks

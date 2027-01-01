@@ -19,8 +19,9 @@ use Modules\WorkHours\Obligations\PeriodCalendar;
 
 /**
  * Corrects the day, the hours or the note of an entry (#452). An entry is never edited: the old one is withdrawn with
- * the reason, and the right one is recorded in its place, on the same task and for the same people. It works after the
- * recording cut-off, since an officer asked for it, but never in a billed period, and the work stays in its period.
+ * the reason, and the right one is recorded in its place, on the same task and for the same people. An officer's
+ * question is answered this way after the recording cut-off too, within the entry's own period. One's own slip is put
+ * right while the date can be recorded, on any day that can (#462). Neither touches a billed period.
  */
 final class CorrectEntry
 {
@@ -30,17 +31,26 @@ final class CorrectEntry
         private readonly DoubleCheck $doubles,
         private readonly Groups $groups,
         private readonly RegisterReader $register,
+        private readonly RecordingWindow $window,
     ) {}
 
-    /** @param  array<string, mixed>  $input  work_date, hours and note, checked by EntryRules */
-    public function correct(Contact $by, Entry $entry, array $input, string $reason): Entry
+    /**
+     * @param  array<string, mixed>  $input  work_date, hours and note, checked by EntryRules
+     * @param  bool  $ownSlip  one's own entry, still open for recording: any day open now will do
+     */
+    public function correct(Contact $by, Entry $entry, array $input, ?string $reason, bool $ownSlip = false): Entry
     {
-        return DB::transaction(function () use ($by, $entry, $input, $reason): Entry {
+        return DB::transaction(function () use ($by, $entry, $input, $reason, $ownSlip): Entry {
             // The worker's row first, as RecordEntry locks it: two lines for one day then wait for each other (#203).
             Contact::query()->whereKey($entry->worker_contact_id)->lockForUpdate()->first(['id']);
-            $old = Entry::query()->with('task.project')->lockForUpdate()->findOrFail($entry->id);
-            if ($old->getAttribute('withdrawn_at') !== null || $old->getAttribute('double_kept_by') !== null) {
+            $old = Entry::query()->with(['task.project', 'worker'])->lockForUpdate()->findOrFail($entry->id);
+            if ($old->getAttribute('withdrawn_at') !== null || ($old->getAttribute('double_kept_by') !== null && ! $ownSlip)) {
                 throw self::refused('reason', 'This entry was withdrawn or accepted already.');
+            }
+            $question = EntryQuestion::query()->open()->where('entry_id', $old->id)->first();
+            // Asked between the page and the save: the question needs an answer, which a slip put right does not give (#462).
+            if ($question !== null && $ownSlip) {
+                throw self::refused('hours', 'An officer has just asked about this entry. Open the page again and say what was wrong.');
             }
             $bill = $this->billed->billedForEntry($old);
             if ($bill !== null) {
@@ -54,10 +64,9 @@ final class CorrectEntry
             if ($date->equalTo($was) && $hours->equals($old->hoursValue()) && $note === $old->getAttribute('note')) {
                 throw self::refused('hours', 'Nothing is different yet. Change the day, the hours or the note.');
             }
-            $this->checkDay($old, $was, $date);
+            $this->checkDay($by, $old, $was, $date, $ownSlip && $old->getRawOriginal('count_in_period') === null);
 
-            $question = EntryQuestion::query()->open()->where('entry_id', $old->id)->first();
-            $old->withdraw('Corrected: '.$reason);
+            $old->withdraw($reason === null || $reason === '' ? 'Corrected' : 'Corrected: '.$reason);
 
             // With the old line gone, the day may not go over its maximum; fewer hours on the same day always may.
             if (! $date->equalTo($was) || $hours->greaterThan($old->hoursValue())) {
@@ -87,8 +96,8 @@ final class CorrectEntry
         });
     }
 
-    /** Another day must be in the same period and not ahead, and the people must fit the day as when recording (#394, #417). */
-    private function checkDay(Entry $entry, CarbonImmutable $was, CarbonImmutable $date): void
+    /** Another day is not ahead and in the same period, or open now; the people fit it as when recording (#417, #460). */
+    private function checkDay(Contact $by, Entry $entry, CarbonImmutable $was, CarbonImmutable $date, bool $anyOpenDay): void
     {
         if ($date->equalTo($was)) {
             return;
@@ -96,6 +105,27 @@ final class CorrectEntry
         if ($date > CarbonImmutable::now()->startOfDay()) {
             throw self::refused('work_date', 'Hours can be recorded only for today or earlier.');
         }
+        if ($anyOpenDay) {
+            if (! $this->window->allows($date, CarbonImmutable::now())) {
+                throw self::refused('work_date', 'Hours can be recorded from '.Format::dateLong($this->window->earliest(CarbonImmutable::now())).' onwards.');
+            }
+            $this->billed->refuseOn($date, 'work_date', 'Hours counted there');
+        } else {
+            $this->samePeriod($was, $date);
+        }
+        $credit = (int) $entry->getAttribute('credit_contact_id');
+        if ($credit !== (int) $entry->getAttribute('worker_contact_id') && ! RecordEntry::owingOn($this->register, $date)->whereKey($credit)->exists()) {
+            throw self::refused('work_date', 'These hours can count only for someone who lived at Bend or owned a lot there on that day.');
+        }
+        /** @var Task $task */
+        $task = $entry->task;
+        /** @var Contact $worker */
+        $worker = $entry->worker;
+        $this->groups->includeDay($worker, (int) $task->project->getAttribute('group_id'), $by, $date, RecordEntry::takesPart($this->register, $worker));
+    }
+
+    private function samePeriod(CarbonImmutable $was, CarbonImmutable $date): void
+    {
         $period = $this->calendar->containing($was);
         try {
             $same = $this->calendar->containing($date)->key() === $period->key();
@@ -104,16 +134,6 @@ final class CorrectEntry
         }
         if (! $same) {
             throw self::refused('work_date', 'Pick a day in '.$period->label().', the period the entry is in.');
-        }
-        $worker = (int) $entry->getAttribute('worker_contact_id');
-        /** @var Task $task */
-        $task = $entry->task;
-        if (! $this->groups->isMemberOn($worker, (int) $task->project->getAttribute('group_id'), $date)) {
-            throw self::refused('work_date', 'The person who did the work was not a member of the task\'s group on '.Format::dateLong($date).'.');
-        }
-        $credit = (int) $entry->getAttribute('credit_contact_id');
-        if ($credit !== $worker && ! RecordEntry::owingOn($this->register, $date)->whereKey($credit)->exists()) {
-            throw self::refused('work_date', 'These hours can count only for someone who lived at Bend or owned a lot there on that day.');
         }
     }
 

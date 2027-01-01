@@ -75,7 +75,7 @@ it('accepts a waiting request when the group is ticked for the person', function
     Mail::fake();
     $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
     $sam = GroupsFixture::resident();
-    $request = app(Memberships::class)->ask($sam, $team);
+    $request = GroupMembership::factory()->create(['contact_id' => $sam->id, 'group_id' => $team->id, 'state' => MembershipState::Requested]);
     $officer = GroupsFixture::officer();
 
     app(GroupMemberships::class)->sync($sam, [$team->id], $officer);

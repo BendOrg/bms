@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
+use Modules\Groups\Members\Memberships;
 use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
@@ -158,13 +159,13 @@ class Groups
         return $editor->withdrawn_at === null && Gate::forUser($editor)->allows('manage-any-group-members');
     }
 
-    /** Whether the contact is a current member of the group today; a request waiting for a convenor is not. */
+    /** Whether the contact is a current member of the group today. */
     public function isMember(int $contactId, Group $group): bool
     {
         return GroupMembership::currentOn(BendDate::today())->where('contact_id', $contactId)->where('group_id', $group->id)->exists();
     }
 
-    /** Whether the contact was a current member of the group on the day; a request waiting for a convenor is not. */
+    /** Whether the contact was a current member of the group on the day. */
     public function isMemberOn(int $contactId, int $groupId, CarbonImmutable $day): bool
     {
         return GroupMembership::currentOn($day)->where('contact_id', $contactId)->where('group_id', $groupId)->exists();
@@ -181,6 +182,16 @@ class Groups
             ->where('from_date', '<=', $to->toDateString())
             ->where(fn ($q) => $q->whereNull('until_date')->orWhere('until_date', '>=', $from->toDateString()))
             ->pluck('group_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    /**
+     * Makes the contact a member of the group on the day they worked for it (#460). $stays: they still take part at
+     * Bend, so the membership goes on. Returns whether they were not a member that day before.
+     */
+    public function includeDay(Contact $person, int $groupId, Contact $by, CarbonImmutable $day, bool $stays): bool
+    {
+        return ! $this->isMemberOn($person->id, $groupId, $day)
+            && (new Memberships)->includeDay($person, Group::query()->findOrFail($groupId), $by, $day->toDateString(), $stays);
     }
 
     /** @return list<int> the contacts who are current members of the group today, in the order they joined */

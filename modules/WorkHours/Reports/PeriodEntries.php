@@ -37,7 +37,7 @@ final class PeriodEntries
 
     /**
      * The current entries that count in the period or were worked in it, with their task, people and sheet:
-     * the period overview reads them once for its facts, its doubles and its unapproved hours (#208).
+     * the period overview reads them once for its facts and its doubles (#208).
      * counts() and workedIn() pick each reader's own from them.
      *
      * @return Collection<int, Entry>

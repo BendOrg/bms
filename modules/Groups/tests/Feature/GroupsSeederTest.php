@@ -32,7 +32,7 @@ it('seeds the made-up tree with every arrangement the design names', function ()
         ->and(GroupRole::currentOn($today)->where('represents_group_id', $byLabel['Built Environment']->id)->exists())->toBeFalse()
         ->and(GroupRole::currentOn($today)->where('represents_group_id', $byLabel['Built Environment › Technical']->id)->exists())->toBeTrue()
         ->and(GroupRole::currentOn($today)->where('role', Role::Representative->value)->whereNotNull('represents_contact_id')->exists())->toBeTrue()
-        ->and(GroupMembership::where('state', 'requested')->exists())->toBeTrue();
+        ->and(GroupMembership::where('state', 'requested')->exists())->toBeFalse();
 
     $greywater = $groups->convenorIds($byLabel['Built Environment › Greywater']);
     expect($greywater)->toHaveCount(1)

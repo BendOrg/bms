@@ -2,6 +2,8 @@
 
 Status: draft for approval, 18 December 2026. Issue #363; the rulings this design rests on are in the issue's comments.
 
+> **Changed on 1 January 2027 (#460).** Nobody asks to join and nobody accepts any more: whoever takes part joins any focus group or team at once, and sets their own start day to any day in the past. The request, its emails, its home-page lines and `receive-join-request-emails` are gone. Where this design says ask, wait, accept or refuse, read join.
+
 ## What problem does this solve?
 
 Work hours are recorded against tasks, tasks sit in projects, and projects belong to a group: the Coordination Committee (CC), a focus group, or a team. So before anyone records an hour on 1 January, BMS has to know Bend's groups and who is in them. Today it knows too little. The `groups` table holds a name, a kind and a parent, but a parent must be a top-level group, so the real shape (CC, then focus groups, then teams) does not fit. A membership is either `member` or `convenor`, which cannot say that someone convenes the Technical Team and also represents the Social Focus Group on the CC. And a resident who ticks a group on My details is in it at once, which did not matter while membership carried no rights.
@@ -104,6 +106,8 @@ The Convenors starter access group stays as it is. Roles do not feed access grou
 Roles, the convenor role included, are given and ended only by holders of `manage-group-roles` (builder's call; Carsten ruled that roles are assigned, and a convenor appointing their successor would not be). The Auditors hold `view-group-members` and nothing that changes anything.
 
 ## What changes in work hours
+
+> Changed on 1 January 2027 (#462, `docs/decisions.md`): tasks are not approved and board jobs are not checked any more, `wh.member_tasks_approved` is gone, declining belongs to holders of `review-tasks`, and a convenor steps down by themselves.
 
 Today the `manage-group-tasks` gate lets a group's convenors (with `manage-convened-group-tasks`) and the holders of `manage-any-group-tasks` approve, decline and close tasks, add and complete projects, and check board jobs. The convenor check becomes a membership check: any current member of the group may do these things. The self-service ability that goes with it gets a new key that follows the naming rule, and so does `check-convenor-board-jobs`. The Bookkeepers hold it today, so they can check a board job that a convenor of its own group did. It keeps that job for a board job done by the group's only member: nobody checks a job they did, and when nobody else in the group could, its holders can (the holders of `manage-any-group-tasks` already can). Both old keys leave the exception list in `PersistentNamesTest`; with no production data there is nothing to carry over.
 

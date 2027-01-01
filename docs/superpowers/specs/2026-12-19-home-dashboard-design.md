@@ -2,6 +2,8 @@
 
 Design for #396, 19 December 2026. Approved by the owner on 19 December 2026.
 
+> **Changed on 1 January 2027 (#460).** Nobody asks to join a group any more, so the home page has no join request lines: neither "Your request to join" nor "Land · join requests".
+
 ## Why a dashboard?
 
 When a resident logs in today, BMS shows a card that says "Welcome to Bend BMS" and two buttons. Everything they came for sits behind the menu: how many hours they still owe sits on My hours, a join request waiting for them as convenor sits on the group's page, a paper sheet waiting to be entered sits on Paper sheets. Someone who logs in twice a year to record a working bee has to know where each of these lives.

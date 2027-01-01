@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
+use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Entries\CorrectEntry;
 use Modules\WorkHours\Entries\EntryQuestions;
 use Modules\WorkHours\Entries\EntryRules;
@@ -45,12 +46,18 @@ class EntryQuestionController extends Controller
     {
         Gate::authorize('correct-wh-entry', $entry);
         $answers = Gate::allows('answer-wh-entry', $entry);
+        // One's own slip needs no explaining; an officer's question, or somebody else's entry, does (#462).
+        $ownSlip = ! $answers && WorkHoursAbilities::ownStillOpen($this->viewer($request), $entry);
 
         $data = $request->validate(
-            EntryRules::rules(false) + ['reason' => ['required', 'string', 'max:200']],
+            EntryRules::rules(false) + ['reason' => [$ownSlip ? 'nullable' : 'required', 'string', 'max:200']],
             EntryRules::messages() + ['reason.required' => 'Say what was wrong.', 'reason.max' => 'Keep the reason to 200 characters.'],
         );
-        $correct->correct($this->viewer($request), $entry, $data, $data['reason']);
+        $correct->correct($this->viewer($request), $entry, $data, $data['reason'] ?? null, $ownSlip);
+
+        if ($ownSlip || $request->input('back') === 'record') {
+            return redirect()->route('wh.record')->with('status', 'The entry is corrected. The old one stays on the list, marked withdrawn.');
+        }
 
         return ($answers ? $this->toHours($request, $entry) : $this->toDoubles($entry, $calendar))
             ->with('status', 'The entry is corrected. The old one stays on the list, marked withdrawn.');
