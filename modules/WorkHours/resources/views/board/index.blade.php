@@ -41,20 +41,27 @@
     @if ($open->isEmpty())
         <x-empty>No open jobs right now.</x-empty>
     @else
+        {{-- On a phone the other columns move under the job's name, so its buttons are in view without sliding (#479). --}}
         <x-table labelledby="open-jobs-heading">
             <thead>
-                <tr><th>Group</th><th>Job</th><th>Estimate</th><th>Needed by</th>@if ($canPost || $withdrawable->isNotEmpty())<th></th>@endif</tr>
+                <tr><th class="max-sm:hidden">Group</th><th>Job</th><th class="max-sm:hidden">Estimate</th><th class="max-sm:hidden">Needed by</th>@if ($canPost || $withdrawable->isNotEmpty())<th></th>@endif</tr>
             </thead>
             <tbody>
                 @foreach ($open as $job)
                     <tr id="job-{{ $job->id }}">
-                        <td>{{ $job->task->project->group->label() }}<x-help as="span" class="block">{{ $job->task->project->name }}</x-help></td>
+                        <td class="max-sm:hidden">{{ $job->task->project->group->label() }}<x-help as="span" class="block">{{ $job->task->project->name }}</x-help></td>
                         <td>
                             <b>{{ $job->task->name }}</b>
                             @if ($job->details !== null)<x-help as="span" class="block">{{ $job->details }}</x-help>@endif
+                            <span class="mt-1 block sm:hidden">
+                                <span class="block">{{ $job->task->project->group->label() }}: {{ $job->task->project->name }}</span>
+                                @if ($job->est_hours !== null)<span class="block">About @hours($job->est_hours) hours</span>@endif
+                                @if ($job->hoursDone()->toFloat() > 0)<span class="block">@hours($job->hoursDone()->toFloat()) hours done so far</span>@endif
+                                @if ($job->needed_by !== null)<span class="block">Needed by @date($job->needed_by)</span>@endif
+                            </span>
                         </td>
-                        <td class="whitespace-nowrap">@if ($job->est_hours !== null)@hours($job->est_hours) hours @endif @if ($job->hoursDone()->toFloat() > 0)<x-help as="span" class="block">@hours($job->hoursDone()->toFloat()) done so far</x-help>@endif</td>
-                        <td class="whitespace-nowrap">@date($job->needed_by)</td>
+                        <td class="whitespace-nowrap max-sm:hidden">@if ($job->est_hours !== null)@hours($job->est_hours) hours @endif @if ($job->hoursDone()->toFloat() > 0)<x-help as="span" class="block">@hours($job->hoursDone()->toFloat()) done so far</x-help>@endif</td>
+                        <td class="whitespace-nowrap max-sm:hidden">@date($job->needed_by)</td>
                         @if ($canPost || $withdrawable->isNotEmpty())
                             <td>
                                 <div class="flex flex-col gap-2">
