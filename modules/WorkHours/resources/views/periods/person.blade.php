@@ -24,7 +24,7 @@
             @foreach ($tasks as $task)
                 <tbody>
                     <tr>
-                        <td colspan="3" class="font-semibold"><a href="{{ route('wh.periods.task', [$period->key(), $task->task->id], false) }}">{{ $task->task->path() }}</a></td>
+                        <td colspan="3"><x-workhours::task-lines :task="$task->task" :href="route('wh.periods.task', [$period->key(), $task->task->id], false)" /></td>
                         <td class="text-right font-semibold tabular-nums">@hours($task->hours)</td>
                     </tr>
                     @foreach ($task->entries as $entry)
@@ -50,15 +50,14 @@
         <x-help class="mb-2 max-w-3xl">These hours count for the person named, not for {{ $person->name }}.</x-help>
         <x-table label="Worked for somebody else">
             <thead>
-                <tr><th>Task</th><th>Date</th><th>Counts for</th><th>Note</th><th class="text-right">Hours</th></tr>
+                <tr><th>Task</th><th>Date</th><th>Counts for</th><th class="text-right">Hours</th></tr>
             </thead>
             <tbody>
                 @foreach ($forOthers as $entry)
                     <tr>
-                        <td>{{ $entry->task->path() }}</td>
+                        <td><x-workhours::task-lines :task="$entry->task" :note="$entry->noteBesideTask()" /></td>
                         <td class="whitespace-nowrap">@date($entry->work_date)</td>
                         <td><a href="{{ route('wh.periods.person', [$period->key(), $entry->credit_contact_id], false) }}">{{ $entry->creditTo->name }}</a></td>
-                        <td class="min-w-48">{{ $entry->noteBesideTask() }}</td>
                         <td class="text-right tabular-nums">@hours($entry->hours)</td>
                     </tr>
                 @endforeach

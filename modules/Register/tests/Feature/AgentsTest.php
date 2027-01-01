@@ -87,7 +87,7 @@ it('shows the agents to an auditor without a form to change them', function () {
     Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant']);
     app(Moves::class)->recordHouseholdAgent($household, agtAgency('Bellingen Realty', '2 Hyde St'), '2026-01-01');
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSeeTextInOrder(['Agent', 'Smith & Co, 4 Main St', 'Managing agent', 'Bellingen Realty, 2 Hyde St'])
         ->assertDontSee('/agent"', false)->assertDontSee('/managing-agent"', false)->assertDontSee('/withdraw', false);
 });
@@ -98,7 +98,7 @@ it('gives an editor pop-ups to change both agents', function () {
     $owner = LotOwner::factory()->create(['lot_id' => $lot->id]);
     $household = Household::factory()->create(['lot_id' => $lot->id]);
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('data-dialog-open="owner-agent-'.$owner->id.'"', false)
         ->assertSee("/register/lot-owners/{$owner->id}/agent", false)
         ->assertSee('data-dialog-open="household-agent-'.$household->id.'"', false)
@@ -128,10 +128,10 @@ it('does not show agents to a resident who lives on the lot, but shows them to a
     $resident = Contact::factory()->inGroup('residents')->create();
     Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $resident->id, 'role' => 'family']);
 
-    $this->actingAs($resident)->get("/register/lots/{$lot->id}")->assertOk()
+    $this->actingAs($resident)->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertDontSee('Smith Agents Pty')->assertDontSee('Bellingen Realty');
 
-    $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->get("/register/lots/{$lot->id}")->assertOk()
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('Smith Agents Pty')->assertSee('Bellingen Realty');
 });
 

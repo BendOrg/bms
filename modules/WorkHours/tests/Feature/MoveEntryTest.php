@@ -172,12 +172,12 @@ it('refuses moving an entry off a task whose hours do not count', function (stri
     expect($html)->not->toContain('data-dialog-open="move-entry-');
 })->with(['declined', 'withdrawn']);
 
-it('refuses moving a job-board claim', function () {
+it('refuses moving hours on a job from the board', function () {
     [$entry, $prune, $paint] = meScene();
     $prune->forceFill(['is_board' => true])->save();
 
     $this->actingAs(meFinance())->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $paint->id])
-        ->assertSessionHasErrors(['task_id' => 'This entry is a job-board claim, so it stays on its job.']);
+        ->assertSessionHasErrors(['task_id' => 'These hours are on a job from the job board, so they stay there.']);
     expect($entry->fresh()->task_id)->toBe($prune->id);
 });
 
@@ -230,7 +230,7 @@ it('shows each entry\'s note on the page and in its Move pop-up, so the right ta
         ->and($dialog[0] ?? '')->toContain('Made-up: weeded the veggie beds');
 });
 
-it('shows no Move button on a job-board task, whose claims stay on their job', function () {
+it('shows no Move button on a job-board task, whose hours stay on it', function () {
     [$entry, $prune] = meScene();
     $prune->forceFill(['is_board' => true])->save();
 

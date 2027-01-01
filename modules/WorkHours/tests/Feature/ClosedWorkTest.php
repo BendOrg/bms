@@ -18,13 +18,13 @@ beforeEach(function () {
     WorkHoursRulesFixture::save();
     $this->group = Group::factory()->create(['name' => 'Made-up gardeners']);
     $this->project = Project::factory()->create(['group_id' => $this->group->id, 'name' => 'Reed beds']);
-    $this->member = GroupsFixture::member($this->group);
+    $this->convenor = GroupsFixture::convenor($this->group);
 });
 
 it('asks before closing a task or completing a project, and says that it can be undone', function () {
     Task::factory()->create(['project_id' => $this->project->id, 'name' => 'Weeding']);
 
-    $this->actingAs($this->member)->get('/work-hours/tasks')->assertOk()
+    $this->actingAs($this->convenor)->get('/work-hours/tasks')->assertOk()
         ->assertSee('Close “Weeding”?')->assertSee('Close the task')->assertSee('you can reopen it')->assertSee('Closed tasks and projects');
     $this->get("/groups/{$this->group->id}")->assertOk()
         ->assertSee('Complete “Reed beds”?')->assertSee('together with its 1 open task')
@@ -34,7 +34,7 @@ it('asks before closing a task or completing a project, and says that it can be 
 it('takes a task back in the row it was closed in', function () {
     $task = Task::factory()->create(['project_id' => $this->project->id]);
 
-    $this->actingAs($this->member)->withHeader('HX-Request', 'true')->post("/work-hours/tasks/{$task->id}/close")
+    $this->actingAs($this->convenor)->withHeader('HX-Request', 'true')->post("/work-hours/tasks/{$task->id}/close")
         ->assertOk()->assertSee('Closed')->assertSee("/work-hours/tasks/{$task->id}/reopen", false);
     $this->post("/work-hours/tasks/{$task->id}/reopen")
         ->assertOk()->assertSee('Open')->assertSee("/work-hours/tasks/{$task->id}/close", false);
@@ -47,7 +47,7 @@ it('lists closed tasks, reopens one, and keeps its hours counting all along', fu
     $entry = Entry::factory()->create(['task_id' => $task->id]);
     Task::factory()->create(['project_id' => $this->project->id, 'name' => 'Still open']);
 
-    $this->actingAs($this->member)->get('/work-hours/tasks/closed')->assertOk()->assertSee('Weeding')->assertDontSee('Still open');
+    $this->actingAs($this->convenor)->get('/work-hours/tasks/closed')->assertOk()->assertSee('Weeding')->assertDontSee('Still open');
     $this->post("/work-hours/tasks/{$task->id}/reopen", ['back' => 'closed', 'group' => $this->group->id, 'q' => 'weed'])
         ->assertRedirect("/work-hours/tasks/closed?group={$this->group->id}&q=weed")
         ->assertSessionHas('status', 'The task "Weeding" is open again, in Made-up gardeners › Reed beds.');
@@ -63,7 +63,7 @@ it('lists closed tasks, reopens one, and keeps its hours counting all along', fu
 it('reopens a completed project with the tasks that were open, before any of its closed tasks', function () {
     $open = Task::factory()->create(['project_id' => $this->project->id, 'name' => 'Weeding']);
     $closed = Task::factory()->closed()->create(['project_id' => $this->project->id, 'name' => 'Digging']);
-    $this->actingAs($this->member)->post("/work-hours/projects/{$this->project->id}/complete")->assertSessionHasNoErrors();
+    $this->actingAs($this->convenor)->post("/work-hours/projects/{$this->project->id}/complete")->assertSessionHasNoErrors();
 
     $this->get('/work-hours/tasks/closed')->assertOk()->assertSee('Reed beds')->assertSee('Reopen its project first');
     $this->post("/work-hours/tasks/{$closed->id}/reopen", ['back' => 'closed'])
@@ -94,7 +94,7 @@ it('reopens nothing that is not closed, and nothing under a withdrawn group', fu
     $this->post("/work-hours/tasks/{$shut->id}/reopen", ['back' => 'closed'])->assertSessionHasErrors('task');
 });
 
-it('shows the page and the button only to those who manage a group\'s tasks, and only their groups', function () {
+it('shows the page and the button only to those who may close a group\'s tasks, and only their groups', function () {
     $task = Task::factory()->closed()->create(['project_id' => $this->project->id, 'name' => 'Weeding']);
     $other = Task::factory()->closed()->create(['name' => 'Another group\'s work']);
 
@@ -103,7 +103,7 @@ it('shows the page and the button only to those who manage a group\'s tasks, and
     $this->post("/work-hours/tasks/{$task->id}/reopen")->assertForbidden();
     $this->post("/work-hours/projects/{$this->project->id}/reopen")->assertForbidden();
 
-    $this->actingAs($this->member)->get('/work-hours/tasks/closed')->assertOk()->assertSee('Weeding')->assertDontSee('Another group');
+    $this->actingAs($this->convenor)->get('/work-hours/tasks/closed')->assertOk()->assertSee('Weeding')->assertDontSee('Another group');
     // A group that is not theirs is no way in: the filter falls back to their own.
     $this->get("/work-hours/tasks/closed?group={$other->project->group_id}")->assertOk()->assertDontSee('Another group');
 });
@@ -112,6 +112,39 @@ it('finds closed work by its words, taken as they are', function () {
     Task::factory()->closed()->create(['project_id' => $this->project->id, 'name' => '100% compost']);
     Task::factory()->closed()->create(['project_id' => $this->project->id, 'name' => 'Digging']);
 
-    $this->actingAs($this->member)->get('/work-hours/tasks/closed?q='.urlencode('0%'))->assertOk()->assertSee('100% compost')->assertDontSee('Digging');
+    $this->actingAs($this->convenor)->get('/work-hours/tasks/closed?q='.urlencode('0%'))->assertOk()->assertSee('100% compost')->assertDontSee('Digging');
     $this->get('/work-hours/tasks/closed?q=reed')->assertSee('Digging');
+});
+
+it('leaves closing and reopening to the convenor, the focus group\'s convenor and the officers, not to every member (#471)', function () {
+    $focus = GroupsFixture::focusGroup('Made-up land');
+    $team = GroupsFixture::team('Made-up weeders', $focus);
+    $project = Project::factory()->create(['group_id' => $team->id, 'name' => 'Ivy']);
+    $member = GroupsFixture::member($team);
+    $beside = GroupsFixture::convenor(GroupsFixture::team('Made-up planters', $focus));
+
+    foreach ([$member, $beside, GroupsFixture::member($focus)] as $not) {
+        $task = Task::factory()->create(['project_id' => $project->id]);
+        $shut = Task::factory()->closed()->create(['project_id' => $project->id]);
+        $this->actingAs($not)->get('/work-hours/tasks')->assertOk()->assertDontSee("/work-hours/tasks/{$task->id}/close", false);
+        $this->get("/groups/{$team->id}")->assertOk()->assertDontSee('Complete the project')->assertDontSee("/work-hours/tasks/closed?group={$team->id}", false);
+        $this->post("/work-hours/tasks/{$task->id}/close")->assertForbidden();
+        $this->post("/work-hours/tasks/{$shut->id}/reopen")->assertForbidden();
+        $this->post("/work-hours/projects/{$project->id}/complete")->assertForbidden();
+        expect($task->fresh()->status)->toBe(TaskStatus::Listed)->and($project->fresh()->completed_at)->toBeNull();
+    }
+    // A member still starts and renames projects.
+    $this->actingAs($member)->get("/groups/{$team->id}")->assertSee('Add a project')->assertSee('Rename the project');
+
+    foreach ([GroupsFixture::convenor($team), GroupsFixture::convenor($focus), Contact::factory()->inGroup('admin-team')->create()] as $may) {
+        $task = Task::factory()->create(['project_id' => $project->id]);
+        $this->actingAs($may)->get('/work-hours/tasks')->assertOk()->assertSee("/work-hours/tasks/{$task->id}/close", false)->assertSee('Closed tasks and projects');
+        $this->get("/groups/{$team->id}")->assertOk()->assertSee('Complete the project');
+        $this->post("/work-hours/tasks/{$task->id}/close")->assertSessionHasNoErrors();
+        expect($task->fresh()->status)->toBe(TaskStatus::Closed);
+        $this->post("/work-hours/tasks/{$task->id}/reopen")->assertSessionHasNoErrors();
+        $this->post("/work-hours/projects/{$project->id}/complete")->assertSessionHasNoErrors();
+        $this->post("/work-hours/projects/{$project->id}/reopen")->assertSessionHasNoErrors();
+        expect($project->fresh()->completed_at)->toBeNull();
+    }
 });

@@ -17,6 +17,7 @@ use Modules\Core\Http\Controllers\SetPasswordController;
 use Modules\Core\Http\Controllers\StyleguideController;
 use Modules\Core\Http\Controllers\TwoStepChallengeController;
 use Modules\Core\Http\Controllers\TwoStepSetupController;
+use Modules\Core\Http\Controllers\ViewAsController;
 use Modules\Core\Http\Middleware\RefuseBlockedIp;
 
 Route::middleware(RefuseBlockedIp::class)->group(function () {
@@ -73,6 +74,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/me/email', [LoginEmailController::class, 'store'])->middleware('throttle:login')->name('core.me.email.store');
     Route::get('/me/email/{token}', [LoginEmailController::class, 'confirmShow'])->where('token', '[A-Za-z0-9]{64}')->name('core.me.email.confirm-form');
     Route::post('/me/email/{token}', [LoginEmailController::class, 'confirm'])->where('token', '[A-Za-z0-9]{64}')->name('core.me.email.confirm');
+
+    Route::post('/me/view-as', [ViewAsController::class, 'start'])->name('core.me.view-as');
+    Route::post('/me/view-as/stop', [ViewAsController::class, 'stop'])->name('core.me.view-as.stop');
 
     Route::get('/me/two-step', [TwoStepSetupController::class, 'show'])->name('core.me.two-step');
     Route::post('/me/two-step', [TwoStepSetupController::class, 'store'])->middleware('throttle:login')->name('core.me.two-step.store');

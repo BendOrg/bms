@@ -36,7 +36,7 @@ final class MoveEntry
                 throw $this->refused("This entry's task was declined or withdrawn, so its hours do not count. Reinstate the task first.");
             }
             if ($from->is_board) {
-                throw $this->refused('This entry is a job-board claim, so it stays on its job.');
+                throw $this->refused('These hours are on a job from the job board, so they stay there.');
             }
             // Open (Task::scopeMoveTarget), the same rule as the Move picker.
             if (! Task::query()->moveTarget()->whereKey($to->id)->exists()) {

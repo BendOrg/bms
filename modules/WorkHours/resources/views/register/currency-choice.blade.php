@@ -23,7 +23,7 @@
             <ul class="mt-1 flex flex-col gap-1">
                 @foreach ($choices as $choice)
                     <li class="flex flex-wrap items-center gap-2">
-                        <span>{{ $labels[$choice->id] }} from @date($choice->effective_from)@if ($choice->notes) ({{ $choice->notes }})@endif</span>
+                        <span>{{ $labels[$choice->id] }} from @date($choice->effective_from)@if ($choice->notes && $seesNotes) ({{ $choice->notes }})@endif</span>
                         @can('edit-register')
                             @include('register::partials.withdraw', ['action' => route('wh.currency-choices.withdraw', $choice->id, false), 'what' => $withdrawWhat[$choice->id]])
                         @endcan
@@ -32,7 +32,25 @@
             </ul>
         </details>
     @endif
-    @if ($chooses)
+    @if ($ownChoice)
+        <x-slot:actions>
+            <x-dialog :id="$dialog" title="Pay work hours in" :trigger="$choices->isEmpty() ? 'Choose' : 'Change'" button>
+                <form method="POST" action="{{ route('wh.my-currency.choose', $owner->id, false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="{{ $dialog }}">
+                    <x-help>This is for hours your lot owes and nobody worked. It counts for every bill that has not been made yet, and you can change it again.</x-help>
+                    <x-field label="I pay in" type="select" name="currency" required :returned="old('dialog') === $dialog">
+                        <option value="dollars">Dollars</option>
+                        <option value="alternative" @selected($todayChoice?->currency === 'alternative')>{{ $altCurrencyName ?? 'The alternative currency' }}</option>
+                    </x-field>
+                    <x-form-actions>
+                        <x-button size="sm">Save</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </x-slot:actions>
+    @elseif ($chooses)
         @can('edit-register')
             <x-slot:actions>
                 <x-dialog :id="$dialog" title="Record a currency choice" trigger="Record" button>

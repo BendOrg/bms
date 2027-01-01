@@ -5,11 +5,14 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
 use Tests\Support\GroupsFixture;
+use Tests\Support\RecordForm;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -36,9 +39,9 @@ function dblEntry(Contact $worker, Task $task, float $hours, array $attributes =
 }
 
 /** @return list<string> */
-function dblReasons(Contact $worker, Task $task, float $hours, ?Contact $credit = null): array
+function dblReasons(Contact $worker, Task $task, float $hours, ?Contact $credit = null, ?Contact $by = null): array
 {
-    return app(DoubleCheck::class)->reasons($worker->id, ($credit ?? $worker)->id, CarbonImmutable::parse('2027-01-15'), $task->id, $hours);
+    return app(DoubleCheck::class)->reasons($by ?? $worker, $worker->id, ($credit ?? $worker)->id, CarbonImmutable::parse('2027-01-15'), $task->id, $hours);
 }
 
 it('finds no reason for a fresh line, another task, another day or a withdrawn entry', function () {
@@ -81,6 +84,38 @@ it('warns when someone else recorded the task and day for this person', function
     expect(dblReasons($person, $task, 2))->toBe(['Someone else already recorded 2 h on the same task and day for this person (online).']);
 });
 
+it('tells whoever gives hours to a neighbour that they may be recorded already, without the hours or where from (#477)', function () {
+    [, $giver] = dblResident();
+    $neighbour = Contact::factory()->create();
+    $task = Task::factory()->create();
+    $sheet = PaperSheet::factory()->create(['ref' => 'P-2027-009']);
+    dblEntry($neighbour, $task, 3.25, ['paper_sheet_id' => $sheet->id]);
+    dblEntry($neighbour, $task, 1.75);
+    $neutral = ['Hours on the same task and day may already be recorded for this person.'];
+
+    expect(dblReasons($giver, $task, 2, $neighbour))->toBe($neutral);
+
+    GroupsFixture::member($task->project->group, $giver, '2020-01-01');
+    Occupancy::factory()->create(['contact_id' => $neighbour->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    $this->actingAs($giver)->post('/work-hours/record', RecordForm::line(['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2', 'credit_contact_id' => $neighbour->id]))
+        ->assertSessionHasErrors(['lines.0.doubles' => $neutral[0]]);
+});
+
+it('shows the hours already recorded to a housemate, a carer and whoever records for others (#477)', function (string $who) {
+    [, $giver] = dblResident($who === 'officer' ? 'finance-team' : 'residents');
+    $person = $who === 'carer' ? Contact::factory()->caredForBy($giver)->create() : Contact::factory()->create();
+    if ($who === 'housemate') {
+        $household = Household::factory()->create();
+        foreach ([$giver, $person] as $one) {
+            Occupancy::factory()->create(['contact_id' => $one->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+        }
+    }
+    $task = Task::factory()->create();
+    dblEntry($person, $task, 3.25);
+
+    expect(dblReasons($giver, $task, 2, $person))->toBe(['Someone else already recorded 3.25 h on the same task and day for this person (online).']);
+})->with(['housemate', 'carer', 'officer']);
+
 it('warns when the day total with this line is above the maximum', function () {
     [, $person] = dblResident();
     dblEntry($person, Task::factory()->create(), 10);
@@ -97,15 +132,15 @@ it('refuses a line with a reason until "these are not doubles" is ticked, then s
     GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $input = ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2', 'note' => 'Made-up second go'];
 
-    $this->actingAs($user)->post('/work-hours/record', $input)->assertSessionHasErrors('doubles');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line($input))->assertSessionHasErrors('lines.0.doubles');
     expect(Entry::query()->count())->toBe(1);
 
-    $this->actingAs($user)->from('/work-hours/record')->followingRedirects()->post('/work-hours/record', $input)
+    $this->actingAs($user)->from('/work-hours/record')->followingRedirects()->post('/work-hours/record', RecordForm::line($input))
         ->assertSee('This exact line, 2 h on the same task and day, is already recorded (online).')
-        ->assertSee('These are not doubles')
+        ->assertSee('This is not a double')
         ->assertSee('Made-up second go');
 
-    $this->actingAs($user)->post('/work-hours/record', $input + ['not_a_double' => '1'])->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line($input + ['not_a_double' => '1']))->assertSessionHasNoErrors();
 
     $entry = Entry::query()->latest('id')->first();
     expect(Entry::query()->count())->toBe(2)
@@ -120,10 +155,10 @@ it('refuses a day total above the maximum even with the tick', function () {
     GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $input = ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '7', 'not_a_double' => '1'];
 
-    $this->actingAs($user)->post('/work-hours/record', $input)->assertSessionHasErrors(['hours', 'doubles']);
-    $this->actingAs($user)->from('/work-hours/record')->followingRedirects()->post('/work-hours/record', $input)
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line($input))->assertSessionHasErrors(['lines.0.hours', 'lines.0.doubles']);
+    $this->actingAs($user)->from('/work-hours/record')->followingRedirects()->post('/work-hours/record', RecordForm::line($input))
         ->assertSee('With this line, 17 h would be recorded for this day, more than the 16 h allowed for one day.')
-        ->assertDontSee('These are not doubles');
+        ->assertDontSee('This is not a double');
 
     expect(Entry::query()->count())->toBe(1);
 });

@@ -157,10 +157,10 @@ it('shows the record-a-signature form only to those who may record signatures', 
     PolicySignatures::firstElectricityVersion('2020-01-01');
 
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
-    $this->get("/register/lots/{$household->lot_id}")->assertOk()->assertSee('Record a signature')->assertSee('Electricity Agreement v1, in effect from 1 Jan 2020');
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertOk()->assertSee('Record a signature')->assertSee('Electricity Agreement v1, in effect from 1 Jan 2020');
 
     $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create());
-    $this->get("/register/lots/{$household->lot_id}")->assertOk()->assertDontSee('Record a signature');
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertOk()->assertDontSee('Record a signature');
 });
 
 it('refuses a signing date after today', function () {

@@ -36,7 +36,7 @@ it('the lot page renders without currency, work-hours badge or tick', function (
     CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id, 'effective_from' => '2024-01-01']);
     rwwhoWorkHoursOff();
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertDontSee('Work hours paid in')
         ->assertDontSee('Work hours currency')
         ->assertDontSee('Record a currency choice')
@@ -89,7 +89,7 @@ it('withdrawing a currency choice answers 404', function () {
 it('the lot page still shows the currency line while work hours is on', function () {
     [$lot] = rwwhoOffLot();
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()->assertSee('Work hours currency not recorded');
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertSee('Work hours currency not recorded');
 });
 
 it('My details shows no work-hours notice or wording while off', function () {
@@ -100,7 +100,7 @@ it('My details shows no work-hours notice or wording while off', function () {
     rwwhoWorkHoursOff();
 
     $this->get('/me')->assertOk()
-        ->assertSee('Where you live')
+        ->assertSee('You live here.')
         ->assertDontSee('Work-hours roles')
         ->assertDontSee('owes work hours')
         ->assertDontSee('owe work hours');

@@ -141,6 +141,17 @@ class Groups
             ->orderBy('id')->pluck('contact_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
+    /** Whether the contact convenes the group today or, for a team, its focus group. */
+    public function convenesOrAbove(int $contactId, Group $group): bool
+    {
+        if ($this->convenes($contactId, $group)) {
+            return true;
+        }
+        $parent = $group->kind === 'team' && $group->parent_id !== null ? $this->find((int) $group->parent_id) : null;
+
+        return $parent !== null && $parent->kind === 'focus_group' && $this->convenes($contactId, $parent);
+    }
+
     /** Whether the contact holds a convenor role in the group today (the contact's own state is the caller's). */
     public function convenes(int $contactId, Group $group): bool
     {

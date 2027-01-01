@@ -421,7 +421,7 @@ it('shows the role help on the lot page by click, tap or keyboard, not only on h
     moMovingRolesOwing('owner,tenant');
     $occupancy = Occupancy::factory()->create(['role' => 'family', 'moved_in' => '2026-01-01']);
 
-    $html = $this->get("/register/lots/{$occupancy->household->lot_id}")->assertOk()
+    $html = $this->followingRedirects()->get("/register/lots/{$occupancy->household->lot_id}")->assertOk()
         ->assertSee('(no work hours)')
         ->assertSeeInOrder(['<details data-print-closed', '<summary', 'aria-label="What this role means"', 'Family member or partner of someone living here; this person is not responsible for work hours.', '</details>'], false)
         ->getContent();

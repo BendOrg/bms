@@ -1,7 +1,9 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
@@ -318,4 +320,18 @@ it('gives a report reader nothing extra when asked for own households only', fun
 
     expect(app(HouseholdHours::class)->for(hhPeriod(), $reader, null, true))->toBe([])
         ->and(app(HouseholdHours::class)->for(hhPeriod(), $reader))->toHaveCount(2);
+});
+
+it('shows every household only with the permission for it, which the GM report does not give (#466)', function () {
+    [$lot, , , $people] = hhScene();
+    $outsider = hhPerson('Nadia');
+    expect(Gate::forUser($outsider)->allows('view-wh-reports'))->toBeTrue()
+        ->and(app(HouseholdHours::class)->for(hhPeriod(), $outsider, $lot->id))->toBe([])
+        ->and(app(HouseholdHours::class)->for(hhPeriod(), $outsider))->toBe([]);
+
+    $clerk = Contact::factory()->inNoGroup()->create();
+    $group = AccessGroup::factory()->create();
+    $group->tick('view-wh-lot-hours', null);
+    $group->addMember($clerk, $clerk);
+    expect(app(HouseholdHours::class)->for(hhPeriod(), $clerk, $lot->id))->toHaveCount(2);
 });

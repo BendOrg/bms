@@ -303,9 +303,12 @@ class WorkHoursSeeder extends Seeder
 
         $entry = $this->entry($taker, $taker, $task, max($periodStart, $today->subDays(1)), 2.5);
         $job->state = JobState::Done;
-        $job->claimed_at = now();
-        $job->claim_entry_id = $entry->id;
+        $job->setAttribute('finished_on', $entry->getRawOriginal('work_date'));
         $job->save();
+        $task->status = TaskStatus::Closed;
+        $task->closed_by = $taker->id;
+        $task->closed_at = now();
+        $task->save();
     }
 
     private function job(Task $task, JobState $state, string $details, float $estimate, ?CarbonImmutable $neededBy): BoardJob

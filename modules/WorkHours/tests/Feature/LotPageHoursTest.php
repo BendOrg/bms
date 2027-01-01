@@ -44,7 +44,7 @@ it('shows each household its hours this period: people on their own, totals only
     [$lot, $people] = lphScene();
     test()->actingAs($people['Antonia']);
 
-    $html = $this->get("/register/lots/{$lot->id}")->assertOk()->getContent();
+    $html = $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->getContent();
     expect($html)->toContain('Jan 2027')->toContain('so far: 48 h owed, 15 h done, 33 h left');
     $back = Str::before(Str::after($html, 'Household House 19 Back'), 'Household House 19 Front');
     expect($back)->toContain('so far: 48 h owed, 15 h done, 33 h left')
@@ -53,14 +53,14 @@ it('shows each household its hours this period: people on their own, totals only
     $front = Str::after($html, 'Household House 19 Front');
     expect($front)->toContain('so far: 48 h owed, 7.5 h done, 40.5 h left')
         ->not->toContain('Maria Madeup: ')->not->toContain('Orlando Madeup: ');
-    $this->get("/register/lots/{$lot->id}")->assertSee('Earlier periods on My hours')->assertSee('href="/work-hours"', false);
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertSee('Earlier periods on My hours')->assertSee('href="/work-hours"', false);
 });
 
 it('shows no work hours with the module off (#121)', function () {
     [$lot, $people] = lphScene();
     test()->actingAs($people['Antonia']);
     app(ModuleRegistry::class)->switchTo('workhours', false, 'Test');
-    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
 });
 
 it('shows no work hours line when the hours setting is missing (#121)', function () {
@@ -72,7 +72,7 @@ it('shows no work hours line when the hours setting is missing (#121)', function
     // No work-contributions policy version is accepted, so every setting is missing.
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     test()->actingAs($owner);
-    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
 });
 
 it('shows no work hours line when the hours setting is malformed (#121)', function (string $value) {
@@ -84,7 +84,7 @@ it('shows no work hours line when the hours setting is malformed (#121)', functi
     WorkHoursRulesFixture::save(['wh.hours_per_period' => $value]);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     test()->actingAs($owner);
-    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
 })->with(['empty' => [''], 'not a number' => ['abc']]);
 
 it('shows an owner the vacant lot share and a tenant not (#121)', function () {
@@ -99,15 +99,15 @@ it('shows an owner the vacant lot share and a tenant not (#121)', function () {
 
     test()->actingAs($victor);
     // Empty 1 to 9 January: 9 of 181 days of 10 h.
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('Work hours, vacant lot share')->assertSee('Jan 2027 – Jun 2027, so far: 0.5 h owed, 0 h done, 0.5 h left');
 
     test()->actingAs($tess);
-    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('vacant lot share');
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('vacant lot share');
 
     // A reader of the work-hours reports sees the vacant share of any lot.
     test()->actingAs(Contact::factory()->inGroup('auditors')->create());
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('Work hours, vacant lot share')->assertSee('so far: 0.5 h owed, 0 h done, 0.5 h left');
 });
 
@@ -131,7 +131,7 @@ it('reads no work hours for a viewer who could see none on the lot (#121)', func
     }
     test()->actingAs($viewer);
 
-    $reads = lphFactsReads(fn () => $this->get("/register/lots/{$lot->id}")->assertOk()
+    $reads = lphFactsReads(fn () => $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertDontSee('>Work hours</dt>', false)->assertDontSee('so far:'));
     expect($reads)->toBe(0);
 })->with([
@@ -143,6 +143,6 @@ it('reads the work hours once for a viewer who sees them (#121)', function () {
     [$lot, $people] = lphScene();
     test()->actingAs($people['Madeline']);
 
-    $reads = lphFactsReads(fn () => $this->get("/register/lots/{$lot->id}")->assertOk()->assertSee('>Work hours</dt>', false));
+    $reads = lphFactsReads(fn () => $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertSee('>Work hours</dt>', false));
     expect($reads)->toBe(1);
 });

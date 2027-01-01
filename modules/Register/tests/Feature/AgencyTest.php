@@ -225,7 +225,7 @@ it('refuses an owner setting a co-owner\'s agent, or a buyer\'s ownership entere
         ->and(OwnerChange::query()->exists())->toBeFalse();
 
     // The page offers the dialog on the owner's own card only.
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()
         ->assertDontSee("/my-lots/{$this->lot->id}/lot-owners/{$coOwner->id}/agent", false)
         ->assertSee("/my-lots/{$this->lot->id}/lot-owners/".LotOwner::query()->where('contact_id', $this->owner->id)->value('id').'/agent', false);
 });

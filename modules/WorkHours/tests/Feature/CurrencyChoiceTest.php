@@ -85,7 +85,7 @@ it('lets only the owner who receives the invoices choose the currency', function
 
     expect($coOwner->fresh()->receives_invoice)->toBeFalse()
         ->and(CurrencyChoice::query()->count())->toBe(0);
-    $this->get("/register/lots/{$payer->lot_id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$payer->lot_id}")->assertOk()
         ->assertSee("/register/lot-owners/{$payer->id}/currency", false)
         ->assertDontSee("/register/lot-owners/{$coOwner->id}/currency", false)
         ->assertDontSee("/register/lot-owners/{$former->id}/currency", false);
@@ -99,7 +99,7 @@ it('shows the currency history of an owner who no longer receives the invoices, 
     $choice = CurrencyChoice::factory()->create(['lot_owner_id' => $first->id, 'currency' => 'alternative', 'effective_from' => '2020-01-01']);
     LotOwner::moveInvoiceTickTo($second->fresh());
 
-    $this->get("/register/lots/{$first->lot_id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$first->lot_id}")->assertOk()
         ->assertSee("/register/currency-choices/{$choice->id}/withdraw", false)
         ->assertDontSee("/register/lot-owners/{$first->id}/currency", false);
 });
@@ -129,7 +129,7 @@ it('shows the choice in force, its history and the form on the lot page', functi
     CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id, 'currency' => 'dollars', 'effective_from' => '2020-01-01']);
     CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id, 'currency' => 'alternative', 'effective_from' => '2025-01-01']);
 
-    $this->get("/register/lots/{$owner->lot_id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$owner->lot_id}")->assertOk()
         ->assertSeeText('Work hours paid in Sapphs since 1 Jan 2025')
         ->assertSeeText('Dollars from 1 Jan 2020')
         ->assertSee("/register/lot-owners/{$owner->id}/currency", false)
@@ -140,19 +140,23 @@ it('says when an owner has not chosen yet, and when the currency has no name', f
     ccCurrencyEditor();
     $owner = ccCurrencyOwner();
 
-    $this->get("/register/lots/{$owner->lot_id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$owner->lot_id}")->assertOk()
         ->assertSeeText('Work hours currency not recorded')
         ->assertSeeText('wh.alt_currency_name');
 });
 
-it('keeps the currency choice off the lot page for a resident', function () {
+it('shows an owner their own choice without the officer\'s note, and nobody else on the lot sees it (#475)', function () {
     ccAltCurrencyNamed();
     $owner = ccCurrencyOwner();
     $owner->contact->forceFill(['login' => LoginKind::User])->save();
-    CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id, 'currency' => 'alternative']);
+    CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id, 'currency' => 'alternative', 'notes' => 'An officer wrote this']);
     $this->actingAs($owner->contact->fresh());
+    $this->followingRedirects()->get("/register/lots/{$owner->lot_id}")->assertOk()->assertSeeText('Work hours paid in Sapphs')->assertDontSeeText('An officer wrote this');
 
-    $this->get("/register/lots/{$owner->lot_id}")->assertOk()->assertDontSeeText('Work hours paid in');
+    $coOwner = LotOwner::factory()->create(['lot_id' => $owner->lot_id, 'owned_from' => '2021-01-01']);
+    $coOwner->contact->forceFill(['login' => LoginKind::User])->save();
+    $this->actingAs($coOwner->contact->fresh());
+    $this->followingRedirects()->get("/register/lots/{$owner->lot_id}")->assertOk()->assertSee('Owners')->assertDontSeeText('Work hours paid in');
 });
 
 it('locks the ownership before checking a currency choice, and refuses the second', function () {

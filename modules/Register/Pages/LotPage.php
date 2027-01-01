@@ -115,6 +115,8 @@ class LotPage
             'ownerMayEdit' => $ownerMayEdit,
             'otherLotsNote' => Agencies::OTHER_LOTS,
             'ownerControls' => $ownerControls,
+            // Any owner of the lot says who of them pays, as an officer does (#475).
+            'choosesPayer' => $officer || $ownerControls,
             'ownerActsOn' => $ownerActsOn,
             'ownerWithdrawable' => $ownerWithdrawable,
             // Stays people recorded for themselves that this owner may confirm, an owner who is an officer too (#452).

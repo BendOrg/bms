@@ -52,7 +52,7 @@ it('records a managing agent for a household from a date and shows it on the lot
         ->assertRedirect("/register/lots/{$this->lot->id}#household-{$this->household->id}")
         ->assertSessionHas('status', 'The managing agent is saved.');
 
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()
         ->assertSeeTextInOrder(['Managing agent', 'Bellingen Realty, 2 Hyde St', 'since 1 Feb 2027']);
     $record = HouseholdAgent::query()->firstOrFail();
     expect(AuditEntry::query()->where('summary', "Managing agent recorded for household #{$this->household->id} from 1 Feb 2027")->exists())->toBeTrue()
@@ -79,7 +79,7 @@ it('keeps showing today\'s agent as the agent when a later one is recorded for a
     haRecord('Agency B', '2027-01-01');
     haRecord('Agency C', '2027-06-01');
 
-    $this->get("/register/lots/{$this->lot->id}")->assertSeeTextInOrder(['Managing agent', 'Agency B', 'since 1 Jan 2027', 'From 1 Jun 2027: Agency C']);
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertSeeTextInOrder(['Managing agent', 'Agency B', 'since 1 Jan 2027', 'From 1 Jun 2027: Agency C']);
     expect($this->household->fresh(['agents.agency'])->agentOn('2027-03-01')->agency->organisation_name)->toBe('Agency B');
 });
 
@@ -91,7 +91,7 @@ it('records no managing agent from a date when the agent is blank', function () 
         ->assertSessionHas('status', 'The managing agent is recorded as none.');
 
     expect(HouseholdAgent::query()->orderByDesc('id')->first()->agent_contact_id)->toBeNull();
-    $this->get("/register/lots/{$this->lot->id}")->assertSee('No managing agent')->assertDontSeeText('Managing agent: Agency A');
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertSee('No managing agent')->assertDontSeeText('Managing agent: Agency A');
 });
 
 it('refuses a second agent for the same household and date', function () {
@@ -130,7 +130,7 @@ it('lets a current owner record the agent and lists it for the Admin Team', func
     LotOwner::factory()->create(['lot_id' => $this->lot->id, 'contact_id' => $owner->id, 'owned_from' => '2020-01-01']);
     $this->actingAs($owner);
 
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()
         ->assertSee('data-dialog-open="household-agent-'.$this->household->id.'"', false)
         ->assertSee("/my-lots/{$this->lot->id}/households/{$this->household->id}/managing-agent", false);
     $this->post("/my-lots/{$this->lot->id}/households/{$this->household->id}/managing-agent", ['agency' => haId('Owner Realty'), 'applies_from' => '2027-03-01'])
@@ -174,7 +174,7 @@ it('hides the agent from people who do not see agents', function () {
     haRecord('Secret Realty', '2027-01-01');
     $this->actingAs(Contact::factory()->inGroup('residents')->create());
 
-    $this->get("/register/lots/{$this->lot->id}")->assertDontSee('Secret Realty');
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertDontSee('Secret Realty');
 });
 
 it('lets an officer withdraw the record in force, falling back to the earlier agent or to none', function () {

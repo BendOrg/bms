@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -21,9 +22,12 @@ use Modules\Groups\Members\GroupMemberships;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Contacts\OwnDetails;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\OwnStays;
 use Modules\Register\Occupancy\WhoLivesWhere;
+use Modules\Register\Pages\LotPage;
 
 /**
  * What a resident sees of themselves: the welcome on first log-in and My details. People
@@ -33,7 +37,7 @@ use Modules\Register\Occupancy\WhoLivesWhere;
  */
 class MyDetailsController extends Controller
 {
-    public function show(Request $request, Groups $groups): View
+    public function show(Request $request, Groups $groups, LotPage $lotPage, WhoLivesWhere $where): View
     {
         $person = $this->target($request);
         $viewer = $request->user();
@@ -49,6 +53,10 @@ class MyDetailsController extends Controller
             ->with('household.lot')->orderBy('moved_in')->orderBy('id')->get()
             ->map(fn (Occupancy $o) => ['occupancy' => $o, 'record' => RegisterReader::stayOf($o)]);
 
+        $stays = $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, OwnStays::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect();
+        $lots = $isSelf && ! $welcome ? $this->lots($person, $homes->pluck('occupancy'), $stays, $lotPage, $where) : [];
+        $lotsShown = array_map(fn (array $own): int => $own['lot']->id, $lots);
+
         return view($welcome ? 'register::me.welcome' : 'register::me.show', [
             'person' => $person,
             'isSelf' => $isSelf,
@@ -57,10 +65,14 @@ class MyDetailsController extends Controller
             'recordsStays' => $isSelf && ! $readOnly && ! $viewer->isLeavingUser(),
             'emailEditable' => $this->emailEditable($person),
             'email' => $person->email,
-            'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, OwnStays::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),
+            'stays' => $stays,
             'stayRoles' => Occupancy::roleChoices(OwnStays::ROLES),
             'stayHouseholds' => $isSelf ? $this->stayHouseholds($person, $today) : collect(),
             'homes' => $homes,
+            'lots' => $lots,
+            // The homes no lot section shows: a stay one recorded oneself, say, which does not open that lot (#180).
+            'homesApart' => $homes->reject(fn ($h) => in_array($h['occupancy']->household->lot_id, $lotsShown, true))->values(),
+            'seesRegister' => Gate::forUser($viewer)->allows('view-register'),
             'homeText' => $this->homeText($person),
             // A leaving user sees no group.
             'showGroups' => ! $viewer->isLeavingUser(),
@@ -85,6 +97,35 @@ class MyDetailsController extends Controller
         $query = $person->id === $request->user()->id ? '' : "?person={$person->id}";
 
         return redirect(route('register.me').$query)->with('status', 'Saved.');
+    }
+
+    /**
+     * The lots the person lives on, sits for or owns, each with all its page shows, those lived on first (#474). One may
+     * own several, or live on one and own another. Whoever sees the register has the lot pages for it.
+     *
+     * @param  Collection<int, Occupancy>  $homes
+     * @param  Collection<int, Occupancy>  $endable  the stays the person may end themselves
+     * @return list<array<string, mixed>>
+     */
+    private function lots(Contact $person, Collection $homes, Collection $endable, LotPage $page, WhoLivesWhere $where): array
+    {
+        if ($person->isLeavingUser() || Gate::forUser($person)->allows('view-register')) {
+            return [];
+        }
+
+        $lotsOf = fn (Collection $stays): array => $stays->pluck('household.lot_id')->all();
+        $livedOn = $lotsOf($homes->reject(fn (Occupancy $o) => $o->isStay()));
+        $stayedAt = $lotsOf($homes->filter(fn (Occupancy $o) => $o->isStay()));
+        $owned = LotOwner::current()->where('contact_id', $person->id)->owningOn(BendDate::todayString())->pluck('lot_id')->all();
+
+        return Lot::current()->whereIn('id', $where->visibleLotIds($person))->get()
+            ->sortBy([
+                fn (Lot $a, Lot $b) => in_array($b->id, $livedOn, true) <=> in_array($a->id, $livedOn, true),
+                fn (Lot $a, Lot $b) => strnatcmp((string) $a->lot_no, (string) $b->lot_no),
+            ])
+            ->map(fn (Lot $lot) => [...$page->data($lot, $person), 'livesOn' => in_array($lot->id, $livedOn, true), 'staysAt' => in_array($lot->id, $stayedAt, true), 'owns' => in_array($lot->id, $owned, true),
+                'endableStays' => $endable->where('household.lot_id', $lot->id)])
+            ->values()->all();
     }
 
     /** Saving the welcome: the details are checked, so the screen does not come back. */

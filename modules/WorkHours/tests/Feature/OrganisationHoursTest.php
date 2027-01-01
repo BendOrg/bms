@@ -10,6 +10,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
+use Tests\Support\RecordForm;
 use Tests\Support\WorkHoursRulesFixture;
 
 // Hours worked by or credited to an organisation would count for nobody, so it is never offered or accepted.
@@ -42,8 +43,8 @@ it('refuses hours worked by an organisation', function () {
     $staff = Contact::factory()->inGroup('finance-team')->create();
     $task = Task::factory()->approved()->create();
 
-    $this->actingAs($staff)->post('/work-hours/record', ohLine($task, ['worker_contact_id' => ohOrganisation()->id]))
-        ->assertSessionHasErrors(['worker_contact_id' => 'An organisation cannot work hours. Pick the person who did the work.']);
+    $this->actingAs($staff)->post('/work-hours/record', RecordForm::line(ohLine($task, ['worker_contact_id' => ohOrganisation()->id])))
+        ->assertSessionHasErrors(['lines.0.worker_contact_id' => 'An organisation cannot work hours. Pick the person who did the work.']);
     expect(Entry::query()->count())->toBe(0);
 });
 
@@ -52,8 +53,8 @@ it('refuses hours credited to an organisation, for staff and for a housemate', f
     $task = Task::factory()->approved()->create();
     $organisation = ohOrganisation();
 
-    $this->actingAs($staff)->post('/work-hours/record', ohLine($task, ['credit_contact_id' => $organisation->id]))
-        ->assertSessionHasErrors(['credit_contact_id' => 'Hours cannot count for an organisation. Pick a person.']);
+    $this->actingAs($staff)->post('/work-hours/record', RecordForm::line(ohLine($task, ['credit_contact_id' => $organisation->id])))
+        ->assertSessionHasErrors(['lines.0.credit_contact_id' => 'Hours cannot count for an organisation. Pick a person.']);
 
     // An organisation already recorded as living somewhere is not a housemate to count hours for.
     $neighbour = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
@@ -62,8 +63,8 @@ it('refuses hours credited to an organisation, for staff and for a housemate', f
         Occupancy::factory()->create(['contact_id' => $who->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
     }
     $this->actingAs($neighbour)->get('/work-hours/record')->assertOk()->assertDontSee('Made-up Bench Trust');
-    $this->actingAs($neighbour)->post('/work-hours/record', ohLine($task, ['credit_contact_id' => $organisation->id]))
-        ->assertSessionHasErrors('credit_contact_id');
+    $this->actingAs($neighbour)->post('/work-hours/record', RecordForm::line(ohLine($task, ['credit_contact_id' => $organisation->id])))
+        ->assertSessionHasErrors('lines.0.credit_contact_id');
 
     expect(Entry::query()->count())->toBe(0);
 });

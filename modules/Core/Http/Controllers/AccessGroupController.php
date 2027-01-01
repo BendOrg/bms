@@ -51,7 +51,7 @@ class AccessGroupController extends Controller
             // Keys of groups whose members must use two-step log-in because of what the group may do.
             'locked' => $current->filter(fn (AccessGroup $g) => $rule->forGroup($g) !== [])->pluck('key')->all(),
             'withdrawn' => $groups->whereNotNull('withdrawn_at')->values(),
-            'isAdmin' => $request->user()->isSystemAdmin(),
+            'isAdmin' => $request->user()->actsAsSystemAdmin(),
         ]);
     }
 
@@ -73,7 +73,7 @@ class AccessGroupController extends Controller
             'members' => $members,
             'twoStepIds' => TwoStepLogin::contactIdsWithCurrent($members->pluck('contact_id')),
             // Only a system admin ticks abilities or renames, and only on a current group.
-            'mayChange' => $group->getAttribute('withdrawn_at') === null && $request->user()->isSystemAdmin(),
+            'mayChange' => $group->getAttribute('withdrawn_at') === null && $request->user()->actsAsSystemAdmin(),
             'canManage' => $canManage,
             // Each member's page, where the register draws one; nobody removes themselves.
             'memberPages' => $members->mapWithKeys(fn (AccessGroupMember $m) => [$m->contact_id => $this->pages->contact($m->contact_id)])->all(),
@@ -201,7 +201,7 @@ class AccessGroupController extends Controller
 
     private function onlySystemAdmin(Request $request): void
     {
-        abort_unless($request->user()->isSystemAdmin(), 403, 'Only a system admin can change access groups.');
+        abort_unless($request->user()->actsAsSystemAdmin(), 403, 'Only a system admin can change access groups.');
     }
 
     /** A group by its key, withdrawn or not. */

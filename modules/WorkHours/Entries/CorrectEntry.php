@@ -119,6 +119,10 @@ final class CorrectEntry
         }
         /** @var Task $task */
         $task = $entry->task;
+        // Hours on a job from the board join nothing, as when recording them.
+        if ($task->is_board) {
+            return;
+        }
         /** @var Contact $worker */
         $worker = $entry->worker;
         $this->groups->includeDay($worker, (int) $task->project->getAttribute('group_id'), $by, $date, RecordEntry::takesPart($this->register, $worker));

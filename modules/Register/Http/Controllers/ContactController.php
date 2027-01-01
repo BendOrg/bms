@@ -125,7 +125,7 @@ class ContactController extends Controller
             'isPerson' => ! $contact->isOrganisation(),
             // The withdraw card, as withdraw() rules: never your own contact; one with a log-in only by a system admin.
             'offersWithdraw' => ! $isSelf,
-            'withdrawNeedsAdmin' => $contact->hasLogin() && ! $viewer->isSystemAdmin(),
+            'withdrawNeedsAdmin' => $contact->hasLogin() && ! $viewer->actsAsSystemAdmin(),
         ]);
     }
 
@@ -169,7 +169,7 @@ class ContactController extends Controller
             ! $contact->hasLogin() => null,
             $contact->password_set_at === null => 'invitation',
             $contact->is($request->user()) => 'own',
-            $request->user()->isSystemAdmin() => 'admin',
+            $request->user()->actsAsSystemAdmin() => 'admin',
             default => 'theirs',
         };
 
@@ -177,7 +177,7 @@ class ContactController extends Controller
             'contact' => $contact,
             'emailMove' => $emailMove,
             // Only a system admin makes a contact with a log-in an organisation, which ends the log-in (#447).
-            'organisationEndsLogin' => $contact->hasLogin() && $request->user()->isSystemAdmin() && ! $contact->is($request->user()),
+            'organisationEndsLogin' => $contact->hasLogin() && $request->user()->actsAsSystemAdmin() && ! $contact->is($request->user()),
             'waitingEmail' => $emailMove === 'admin' ? $emailChange->waitingAdminRequest($contact) : null,
             'emailRefusal' => match ($emailMove) {
                 'own' => self::OWN_EMAIL,
@@ -224,13 +224,13 @@ class ContactController extends Controller
                 if ($contact->is($request->user())) {
                     throw ValidationException::withMessages(['email' => self::OWN_EMAIL]);
                 }
-                if (! $request->user()->isSystemAdmin()) {
+                if (! $request->user()->actsAsSystemAdmin()) {
                     throw ValidationException::withMessages(['email' => self::THEIR_EMAIL]);
                 }
                 $adminReason = self::emailReason($request);
             }
             // Moving an unused invitation decides who gets the log-in, so it is a system admin's job like the flag.
-            abort_unless($request->user()->isSystemAdmin(), 403, 'Only a system admin can change the email of a contact who has a log-in.');
+            abort_unless($request->user()->actsAsSystemAdmin(), 403, 'Only a system admin can change the email of a contact who has a log-in.');
             // The log-in's email changes through ChangeLoginEmail, which tells the old address.
             $newLoginEmail = $data['email'];
             unset($data['email']);
@@ -286,7 +286,7 @@ class ContactController extends Controller
         $contact = Contact::current()->findOrFail($contact);
         // Withdrawing ends the log-in, which only a system admin does, and nobody changes their own log-in.
         abort_if($contact->is($request->user()), 403, 'You cannot withdraw your own contact.');
-        abort_if($contact->hasLogin() && ! $request->user()->isSystemAdmin(), 403, 'Only a system admin can withdraw a contact who has a log-in.');
+        abort_if($contact->hasLogin() && ! $request->user()->actsAsSystemAdmin(), 403, 'Only a system admin can withdraw a contact who has a log-in.');
 
         $reason = WithdrawRequest::reasonFrom($request, 'Give a reason for withdrawing this contact.');
 

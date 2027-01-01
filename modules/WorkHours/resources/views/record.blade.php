@@ -1,33 +1,26 @@
 @extends('layouts.app')
 @section('title', 'Record time')
-@section('flash-except', 'doubles')
+{{-- A line's own problems show on that line. --}}
+@section('flash-except', implode(',', array_filter(array_keys($errors->getMessages()), fn ($key) => str_starts_with($key, 'lines.'))))
 @section('content')
     <x-page-heading>Record time</x-page-heading>
-    @if ($errors->has('doubles'))
-        <x-flash kind="error">
-            <p class="font-semibold">This line may already be recorded:</p>
-            <ul class="ml-5 list-disc">
-                @foreach ($errors->get('doubles') as $reason)
-                    <li>{{ $reason }}</li>
-                @endforeach
-            </ul>
-            @if ($errors->has('hours'))
-                <p class="mt-1">The day would have more hours than allowed, so change the hours, or withdraw a wrong line first.</p>
-            @else
-                <p class="mt-1">If these are not doubles, tick "These are not doubles" below and record the hours again.</p>
-            @endif
-        </x-flash>
+    @if ($errors->has('lines.*'))
+        <x-flash kind="error">Nothing is saved yet. Look at the {{ count($lines) === 1 ? 'line' : 'lines' }} marked below, then record the hours again.</x-flash>
     @endif
 
-    <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. You can record on any group's task. If you're not in the group yet, that makes you a member from that day.@if ($projectGroups->isNotEmpty()) Is the project missing? Add it first.@else Is the project missing? <x-link href="{{ route('groups.index', [], false) }}">Join the group</x-link>, and you can add it here.@endif</x-help>
-    @if ($projectGroups->isNotEmpty())
-        <div class="mb-4">@include('workhours::tasks._add-project', ['back' => 'record'])</div>
-    @endif
+    <x-help class="mb-4 max-w-3xl">Pick the task, then add a line for each day you worked on it. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. You can record on any group's task. If you're not in the group yet, that makes you a member from that day.@if ($projectGroups->isNotEmpty()) Is the project missing? Add it first.@else Is the project missing? <x-link href="{{ route('groups.index', [], false) }}">Join the group</x-link> to add it here.@endif</x-help>
+    <div class="mb-4 flex flex-wrap items-start gap-2">
+        @if ($projectGroups->isNotEmpty())
+            @include('workhours::tasks._add-project', ['back' => 'record'])
+        @endif
+        {{-- Your own sheet, to fill in by hand (#478). --}}
+        <x-button variant="secondary" size="sm" :href="route('wh.paper.print', [], false).'?person='.$person->id">Print a paper sheet</x-button>
+    </div>
 
     <x-card tone="leaf">
-        <form method="POST" action="{{ route('wh.record.store', [], false) }}" data-submit-once class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('wh.record.store', [], false) }}" data-submit-once enctype="multipart/form-data" class="flex flex-col gap-4">
             @csrf
-            {{-- What the hours were for comes first, its steps always in view; then the day, the hours and the note (#417). --}}
+            {{-- What the hours were for comes first, its steps always in view; then a line for each day, with its hours and note (#417, #466). --}}
             <x-form-row>
                 <x-field type="select" id="task_id" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full" data-picker="Group|Team|Project|Task" :data-picker-extra="$newTasks" :data-picker-value="$pickedTask">
                     <option value="">Pick a task</option>
@@ -36,7 +29,7 @@
                             <optgroup label="{{ $group->label() }}">
                                 @foreach ($projects->get($group->id, collect()) as $project)
                                     @foreach ($project->tasks as $task)
-                                        <option value="{{ $task->id }}" data-steps="{{ $taskSteps[$task->id] }}" @selected((string) old('task_id') === (string) $task->id)>{{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
+                                        <option value="{{ $taskValues[$task->id] }}" data-steps="{{ $taskSteps[$task->id] }}" @selected($pickedTask === $taskValues[$task->id])>{{ $group->label() }} › {{ $project->name }} › {{ $task->name }}{{ $task->is_board ? $ownJob : '' }}</option>
                                     @endforeach
                                 @endforeach
                             </optgroup>
@@ -62,36 +55,27 @@
                         @endforeach
                     </x-field>
                     </div>
-                    <x-field name="new_task_name" label="New task" needed="for a new task" maxlength="160" />
-                    <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="min-w-0 grow basis-full sm:basis-0" full />
+                    <x-field name="new_task_name" label="New task" needed="for a new task" maxlength="160" wrapper="min-w-0 grow basis-full sm:basis-0" full />
                 </x-form-row>
             </x-fieldset>
 
-            <x-form-row>
-                <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()"
-                    hx-get="{{ route('wh.record.people', [], false) }}" hx-trigger="change" hx-target="#people-for-date" hx-swap="outerHTML" hx-include="[name='worker_contact_id'],[name='credit_contact_id']" />
-                <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
-                <x-field name="note" personal-note label="Note (optional)" maxlength="255" wrapper="min-w-0 grow basis-full sm:basis-0" full />
-            </x-form-row>
+            <div data-repeat data-repeat-max="{{ $maxLines }}" class="flex flex-col gap-3">
+                <x-help id="note-hint">Don't name people in a note; it stays after they leave.</x-help>
+                @foreach ($lines as $n => $people)
+                    @include('workhours::record._line', ['n' => $n, 'at' => "lines.{$n}", 'position' => $loop->iteration, 'lineCount' => count($lines), 'day' => $today->toDateString()] + $people)
+                @endforeach
+                {{-- Copied for each "Add more". Its date starts empty, so a day is always chosen; without the script there is one line. --}}
+                <template data-repeat-template>@include('workhours::record._line', ['n' => '__LINE__', 'at' => 'lines.__LINE__', 'position' => '', 'lineCount' => 2, 'day' => null] + $blankLine)</template>
+                <x-button type="button" variant="secondary" size="lg" class="w-full" data-repeat-add hidden>Add more</x-button>
+            </div>
 
-            @include('workhours::record._people')
-
-            @if ($carryChoices !== [])
-                <div>
-                    <x-field type="select" name="count_in_period" label="Count these hours in" wrapper="min-w-0" class="min-w-0 max-w-full">
-                        @foreach ($carryChoices as $choice)
-                            @php($isThis = $choice->key() === $thisPeriod->key())
-                            <option value="{{ $isThis ? '' : $choice->key() }}" @selected((string) old('count_in_period') === ($isThis ? '' : $choice->key()))>
-                                {{ $isThis ? 'The period the work was done in' : $choice->label() }}
-                            </option>
-                        @endforeach
-                    </x-field>
-                    <x-help class="mt-1 max-w-xl">Another period only moves where the hours count. The date stays as worked.</x-help>
-                </div>
-            @endif
-
-            @if ($errors->has('doubles') && ! $errors->has('hours'))
-                <x-checkbox name="not_a_double" value="1" class="text-sm font-semibold">These are not doubles</x-checkbox>
+            @if ($hasJobs)
+                {{-- With the script this shows only while a job is picked. --}}
+                <x-fieldset legend="Your job" class="min-w-0" data-reveal-for="task_id" data-reveal-prefix="job:">
+                    <x-checkbox name="job_completed" value="1" class="font-semibold" aria-describedby="job-completed-help" :checked="(bool) old('job_completed')">Job completed</x-checkbox>
+                    <x-help id="job-completed-help">Tick this with your last hours. The job is then finished on the last day you worked on it, and leaves the job board.</x-help>
+                    <x-field type="file" name="photo" label="Photo of the finished job (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" wrapper="min-w-0" full />
+                </x-fieldset>
             @endif
 
             <div><x-button>Record the hours</x-button></div>
@@ -99,19 +83,22 @@
     </x-card>
 
     <x-section-heading id="recent-heading">Recent entries</x-section-heading>
+    @if ($totals !== [])
+        @include('workhours::record._totals')
+    @endif
     <x-help class="mb-2">Entries from @dateLong($earliest) that you did, entered, or that count for you. Edit a wrong one, or withdraw it if the work wasn't done. The old entry stays here, marked withdrawn.</x-help>
     @if ($entries->isEmpty())
         <x-empty>No entries yet.</x-empty>
     @else
         <x-table labelledby="recent-heading">
             <thead>
-                <tr><th>Date</th><th>Task</th><th>Hours</th><th>Who</th><th>Note</th><th></th></tr>
+                <tr><th>Date</th><th>Task</th><th>Hours</th><th>Who</th><th></th></tr>
             </thead>
             <tbody>
                 @foreach ($entries as $entry)
                     <tr @class(['text-muted' => $entry->withdrawn_at !== null])>
                         <td class="whitespace-nowrap">@date($entry->work_date)</td>
-                        <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</x-struck>
+                        <x-struck :when="$entry->withdrawn_at !== null"><x-workhours::task-lines :task="$entry->task" :note="$entry->noteBesideTask()" /></x-struck>
                         <x-struck :when="$entry->withdrawn_at !== null" class="tabular-nums">@hours($entry->hours)</x-struck>
                         <td>
                             {{ $entry->worker->name }}
@@ -119,12 +106,11 @@
                                 <span class="text-muted">(counts for {{ $entry->creditTo->name }})</span>
                             @endif
                         </td>
-                        <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->noteBesideTask() }}</x-struck>
                         <td>
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
                             @else
-                                <div class="flex flex-wrap gap-2">
+                                <div class="flex gap-2">
                                 @can('correct-wh-entry', $entry)<x-workhours::correct-entry :entry="$entry" :reason="$entry->is_asked" back="record" />@endcan
                                 @can('withdraw-entry', $entry)
                                 <x-dialog id="withdraw-entry-{{ $entry->id }}" title="Withdraw the entry of {{ $entry->worker->name }}" trigger="Withdraw" button>

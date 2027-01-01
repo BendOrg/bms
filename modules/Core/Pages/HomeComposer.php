@@ -16,7 +16,7 @@ use Modules\Core\Support\BendDate;
  */
 class HomeComposer
 {
-    public function __construct(private readonly PageSlots $slots, private readonly Request $request) {}
+    public function __construct(private readonly PageSlots $slots, private readonly Checklist $checklist, private readonly Request $request) {}
 
     public function compose(View $view): void
     {
@@ -28,6 +28,7 @@ class HomeComposer
         $view->with([
             'greeting' => $this->greeting($today, $viewer instanceof Contact ? $viewer : null),
             'today' => $today,
+            'checklist' => $viewer instanceof Contact && ! $leaving ? $this->checklist->for($viewer) : [],
             'actions' => $this->slots->renderIfAny('home.actions', $context),
             'summary' => $this->slots->renderIfAny('home.you.summary', $context),
             'todo' => $leaving ? null : $this->slots->renderIfAny('home.you.todo', $context),

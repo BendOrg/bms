@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\WorkHours\Http\Controllers\BillingController;
 use Modules\WorkHours\Http\Controllers\BoardController;
 use Modules\WorkHours\Http\Controllers\ClosedWorkController;
 use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
@@ -51,6 +52,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/periods/go', [PeriodController::class, 'go'])->name('wh.periods.go');
     Route::get('/work-hours/periods/{start}', [PeriodController::class, 'overview'])->name('wh.periods.show');
     Route::get('/work-hours/periods/{start}/shortfall', [PeriodController::class, 'shortfall'])->name('wh.periods.shortfall');
+    Route::get('/work-hours/billing', [BillingController::class, 'current'])->name('wh.billing.current');
+    Route::get('/work-hours/periods/{start}/billing', [BillingController::class, 'show'])->name('wh.periods.billing');
     Route::post('/work-hours/periods/{start}/bill', [PeriodBillController::class, 'store'])->name('wh.periods.bill');
     Route::post('/work-hours/period-bills/{bill}/withdraw', [PeriodBillController::class, 'withdraw'])->whereNumber('bill')->name('wh.period-bills.withdraw');
     Route::get('/work-hours/periods/{start}/doubles', [DoublesController::class, 'index'])->name('wh.periods.doubles');
@@ -78,7 +81,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/board', [BoardController::class, 'store'])->name('wh.board.store');
     Route::post('/work-hours/board/{job}/take', [BoardController::class, 'take'])->whereNumber('job')->name('wh.board.take');
     Route::post('/work-hours/board/{job}/give-back', [BoardController::class, 'giveBack'])->whereNumber('job')->name('wh.board.give-back');
-    Route::post('/work-hours/board/{job}/claim', [BoardController::class, 'claim'])->whereNumber('job')->name('wh.board.claim');
+    Route::post('/work-hours/board/{job}/complete', [BoardController::class, 'complete'])->whereNumber('job')->name('wh.board.complete');
+    Route::post('/work-hours/board/{job}/reopen', [BoardController::class, 'reopen'])->whereNumber('job')->name('wh.board.reopen');
     Route::post('/work-hours/board/{job}/withdraw', [BoardController::class, 'withdraw'])->whereNumber('job')->name('wh.board.withdraw');
     Route::get('/work-hours/files/{kind}/{id}', UploadController::class)->whereNumber('id')->name('wh.files.show');
 });
@@ -86,6 +90,7 @@ Route::middleware('auth')->group(function () {
 // Work hours' parts of the register's pages (shown there through page slots), at the register's addresses.
 Route::middleware('auth')->group(function () {
     Route::post('/register/lot-owners/{owner}/currency', [CurrencyChoiceController::class, 'store'])->whereNumber('owner')->name('wh.currency.store');
+    Route::post('/work-hours/my-currency/{owner}', [CurrencyChoiceController::class, 'choose'])->whereNumber('owner')->name('wh.my-currency.choose');
     Route::post('/work-hours/org-deals', [OrgDealController::class, 'store'])->name('wh.org-deals.store');
     Route::post('/work-hours/org-deals/{deal}/withdraw', [OrgDealController::class, 'withdraw'])->whereNumber('deal')->name('wh.org-deals.withdraw');
     Route::post('/register/currency-choices/{choice}/withdraw', [CurrencyChoiceController::class, 'withdraw'])->whereNumber('choice')->name('wh.currency-choices.withdraw');

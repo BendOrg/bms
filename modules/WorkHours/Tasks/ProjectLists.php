@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Tasks;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
@@ -15,21 +16,22 @@ final class ProjectLists
     /**
      * The groups' projects that are neither completed nor withdrawn, by name, grouped by group id;
      * with their open tasks by name when $withTasks, and their jobs on the board still to be done when $withJobs:
-     * for a page that shows a group's work, never for one that records hours (#445).
+     * for a page that shows a group's work (#445). $recordableBy is for the page that records hours: the jobs that person
+     * took are among the tasks (#476).
      *
      * @param  Collection<int, Group>  $groups
      * @return Collection<int|string, EloquentCollection<int, Project>>
      */
-    public static function open(Collection $groups, bool $withTasks = true, bool $withJobs = false): Collection
+    public static function open(Collection $groups, bool $withTasks = true, bool $withJobs = false, ?Contact $recordableBy = null): Collection
     {
         $query = Project::query()
             ->whereNull('completed_at')
             ->whereNull('withdrawn_at')
             ->whereIn('group_id', $groups->pluck('id'));
         if ($withTasks) {
-            $query->with(['tasks' => function (HasMany $tasks): void {
+            $query->with(['tasks' => function (HasMany $tasks) use ($recordableBy): void {
                 /** @var HasMany<Task, Project> $tasks */
-                $tasks->getQuery()->open()->orderBy('name');
+                ($recordableBy !== null ? $tasks->getQuery()->recordableBy($recordableBy) : $tasks->getQuery()->open())->orderBy('name');
             }]);
         }
 

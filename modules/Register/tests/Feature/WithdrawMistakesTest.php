@@ -105,14 +105,14 @@ it('shows the withdraw control on the lot page to editors only', function () {
     $agreement = PolicySignature::factory()->create(['household_id' => $household->id]);
 
     mistakeEditor();
-    $this->get("/register/lots/{$household->lot_id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertOk()
         ->assertSee('data-dialog-open="withdraw-', false)
         ->assertSee("/register/occupancies/{$occupancy->id}/withdraw")
         ->assertSee("/register/lot-owners/{$owner->id}/withdraw")
         ->assertSee("/register/signatures/{$agreement->id}/withdraw");
 
     mistakeEditor('bookkeepers');
-    $this->get("/register/lots/{$household->lot_id}")->assertOk()->assertDontSee('data-dialog-open="withdraw-', false);
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertOk()->assertDontSee('data-dialog-open="withdraw-', false);
 });
 
 it('drops withdrawn entries from the lot page, the overview, the CSV and what a neighbour may see', function () {
@@ -127,7 +127,7 @@ it('drops withdrawn entries from the lot page, the overview, the CSV and what a 
     expect($where->visibleLotIds($login))->toBe([$household->lot_id]);
 
     mistakeEditor();
-    $this->get("/register/lots/{$household->lot_id}")->assertSee('Mistaken')->assertSee('Wrongowner')->assertSee('Electricity Agreement v1, signed by');
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertSee('Mistaken')->assertSee('Wrongowner')->assertSee('Electricity Agreement v1, signed by');
     $this->get('/register')->assertSee('Mistaken')->assertSee('Wrongowner');
     expect($this->get('/register/residents.csv')->streamedContent())->toContain('Mistaken');
 
@@ -135,7 +135,7 @@ it('drops withdrawn entries from the lot page, the overview, the CSV and what a 
     $this->post("/register/lot-owners/{$owner->id}/withdraw", ['reason' => 'Wrong lot'])->assertSessionHasNoErrors();
     $this->post("/register/signatures/{$agreement->id}/withdraw", ['reason' => 'Wrong household'])->assertSessionHasNoErrors();
 
-    $this->get("/register/lots/{$household->lot_id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertOk()
         ->assertDontSee('Mistaken')->assertDontSee('Wrongowner')->assertDontSee('Electricity Agreement v1, signed by')
         ->assertSeeTextInOrder(['Electricity Agreement', 'not signed', 'Nobody receives the bills']);
     $this->get('/register')->assertDontSee('Mistaken')->assertDontSee('Wrongowner');

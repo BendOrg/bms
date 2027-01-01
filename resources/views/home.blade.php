@@ -3,8 +3,19 @@
 @section('content')
     <div class="flex flex-wrap items-baseline justify-between gap-x-4">
         <x-page-heading>{{ $greeting }}</x-page-heading>
-        <p class="text-muted">@weekdayDayMonth($today)</p>
+        <p class="mb-3 text-muted sm:mb-0">@weekdayDayMonth($today)</p>
     </div>
+
+    @if ($checklist !== [])
+        <x-card tone="amber" class="mb-6">
+            <x-card-title>Please set these up</x-card-title>
+            <ul class="mt-2 space-y-2">
+                @foreach ($checklist as $item)
+                    <x-checklist-line :href="$item->href" :done="$item->done">{{ $item->text }}</x-checklist-line>
+                @endforeach
+            </ul>
+        </x-card>
+    @endif
 
     @if ($actions !== null)
         <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{{ $actions }}</div>
@@ -17,10 +28,13 @@
                 @if ($summary !== null)
                     <div class="mb-4 space-y-2">{{ $summary }}</div>
                 @endif
-                <x-card-title>To do</x-card-title>
+                {{-- "Nothing to do" would contradict an open checklist above (#475). --}}
+                @if ($todo !== null || $checklist === [])
+                    <x-card-title>To do</x-card-title>
+                @endif
                 @if ($todo !== null)
                     <ul class="mt-1 space-y-1">{{ $todo }}</ul>
-                @else
+                @elseif ($checklist === [])
                     <p class="mt-1 text-muted">Nothing to do right now.</p>
                 @endif
             </x-card>

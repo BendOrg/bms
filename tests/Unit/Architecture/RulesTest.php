@@ -264,3 +264,21 @@ it('works out the Bend date and time through BendDate alone', function () {
 
     expect($found)->toBe([], 'Use BendDate::today(), BendDate::todayString() or BendDate::local($moment).');
 });
+
+it('asks actsAsSystemAdmin() about whoever is acting, so viewing as an access group takes those rights away (#469)', function () {
+    $found = [];
+    foreach (['app', 'modules', 'resources'] as $folder) {
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 3)."/{$folder}", FilesystemIterator::SKIP_DOTS)) as $file) {
+            $path = $file->getPathname();
+            // ViewAsController must work while viewing: it is the way back. LayoutComposer offers it.
+            if (! str_ends_with($path, '.php') || str_contains($path, '/tests/') || str_ends_with($path, 'ViewAsController.php') || str_ends_with($path, 'LayoutComposer.php')) {
+                continue;
+            }
+            if (preg_match('/(user\(\)|\$(viewer|actor|inviter))\??->isSystemAdmin\(/', (string) file_get_contents($path)) === 1) {
+                $found[] = $path;
+            }
+        }
+    }
+
+    expect($found)->toBe([]);
+});

@@ -1,11 +1,11 @@
 @extends('layouts.app')
-@section('title', 'Work-hours summary '.$period->label())
+@section('title', 'Period overview '.$period->label())
 @section('content')
-    @include('workhours::reports.print-header', ['heading' => 'summary', 'period' => $period, 'settingsInForce' => $settingsInForce])
+    @include('workhours::reports.print-header', ['heading' => 'period overview', 'period' => $period, 'settingsInForce' => $settingsInForce])
 
     <div class="print:hidden">
         <div class="flex flex-wrap items-center justify-between gap-x-6">
-            <x-page-heading :sub="$period->label()">Work-hours summary</x-page-heading>
+            <x-page-heading :sub="$period->label()">Period overview</x-page-heading>
             <x-workhours::period-picker :periods="$periods" :period="$period" to="summary" />
         </div>
         <div class="mb-4 flex flex-wrap items-center gap-2">

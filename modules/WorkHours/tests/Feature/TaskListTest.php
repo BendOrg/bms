@@ -49,8 +49,10 @@ it('gives each work-hours ability to exactly the starter groups the map names, a
         'record-for-others' => ['finance-team', 'bookkeepers', 'admin-team'],
         'view-wh-periods' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
         'view-wh-households' => ['finance-team', 'admin-team'],
+        'view-wh-billing' => ['finance-team', 'admin-team'],
         'move-wh-entries' => ['finance-team', 'admin-team'],
-        'view-wh-reports' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
+        'view-wh-reports' => ['finance-team', 'bookkeepers', 'admin-team', 'convenors', 'residents', 'auditors'],
+        'view-wh-lot-hours' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
         'manage-exemptions' => ['finance-team', 'admin-team'],
         'view-exemptions' => ['finance-team', 'admin-team', 'auditors'],
         'manage-paper-sheets' => ['finance-team', 'bookkeepers', 'admin-team'],
@@ -112,13 +114,12 @@ it('lists a neighbour\'s new task at once, open, and emails nobody (#462)', func
     $project = Project::factory()->create(['name' => 'Made-up windbreak']);
     [$neighbour] = tlResident();
 
-    $this->actingAs($neighbour)->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Weed the made-up strip', 'scope' => 'Not the planted windbreak strip'])
+    $this->actingAs($neighbour)->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Weed the made-up strip'])
         ->assertRedirect("/work-hours/tasks#project-{$project->id}");
 
     $task = Task::query()->where('name', 'Weed the made-up strip')->sole();
     expect($task->status)->toBe(TaskStatus::Listed)
-        ->and($task->added_by)->toBe($neighbour->id)
-        ->and($task->scope)->toBe('Not the planted windbreak strip');
+        ->and($task->added_by)->toBe($neighbour->id);
 
     $this->get('/work-hours/tasks')->assertOk()->assertSee('Made-up windbreak')->assertSee('Weed the made-up strip')->assertSee('Open')->assertDontSee('approved');
     Mail::assertNothingOutgoing();
@@ -472,15 +473,14 @@ it('adds a task through a pop-up that an Add a task button opens, and opens it a
         ->and($html)->toContain('Add a task to “Made-up orchard”');
     // The task fields sit in the pop-up only.
     $card = Str::between($html, "id=\"project-{$project->id}\"", '</dialog>');
-    expect(Str::before($card, '<dialog'))->not->toContain('name="scope"')
-        ->and(Str::after($card, '<dialog'))->toContain('name="scope"');
+    expect(Str::before($card, '<dialog'))->not->toContain('name="name"')
+        ->and(Str::after($card, '<dialog'))->toContain('name="name"')->not->toContain('scope');
 
     $this->followingRedirects()->from('/work-hours/tasks')
-        ->post("/work-hours/projects/{$project->id}/tasks", ['name' => '', 'scope' => 'Made-up typed scope', 'dialog' => $dialog])
+        ->post("/work-hours/projects/{$project->id}/tasks", ['name' => '', 'dialog' => $dialog])
         ->assertOk()
         ->assertSee("<dialog id=\"{$dialog}\" data-open-on-load", false)
-        ->assertSee('Give the task a name.')
-        ->assertSee('value="Made-up typed scope"', false);
+        ->assertSee('Give the task a name.');
 });
 
 it('keeps the add a project form behind a button and opens it again when a save is refused', function () {

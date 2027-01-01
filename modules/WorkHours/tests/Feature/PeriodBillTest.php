@@ -23,6 +23,7 @@ use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Tasks\TaskStatus;
 use Tests\Support\GroupsFixture;
+use Tests\Support\RecordForm;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -109,18 +110,18 @@ it('refuses new hours, a withdrawal and a carry into a billed period', function 
     pbBill();
     $treasurer = pbTreasurer();
 
-    $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2026-12-15', 'hours' => '2'])->assertSessionHasErrors('work_date');
+    $this->actingAs($tenant)->post('/work-hours/record', RecordForm::line(['task_id' => $task->id, 'work_date' => '2026-12-15', 'hours' => '2']))->assertSessionHasErrors('lines.0.work_date');
     // An officer may withdraw a paper line, whoever did the work (#452).
     $entry->forceFill(['paper_sheet_id' => PaperSheet::factory()->create()->id])->save();
     $this->actingAs($treasurer)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => 'Made-up'])->assertSessionHasErrors('entry');
     expect($entry->fresh()->withdrawn_at)->toBeNull();
 
     // Hours in the open period still go in.
-    $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2'])->assertSessionHasNoErrors();
+    $this->actingAs($tenant)->post('/work-hours/record', RecordForm::line(['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2']))->assertSessionHasNoErrors();
 
     // Carried into the billed period: refused.
     WorkHoursRulesFixture::save(['wh.billing_on' => 'yes', 'wh.carry_over' => 'everyone'], '2027-01-01');
-    $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2027-01-16', 'hours' => '1', 'count_in_period' => '2026-07-01'])->assertSessionHasErrors('count_in_period');
+    $this->actingAs($tenant)->post('/work-hours/record', RecordForm::line(['task_id' => $task->id, 'work_date' => '2027-01-16', 'hours' => '1', 'count_in_period' => '2026-07-01']))->assertSessionHasErrors('lines.0.count_in_period');
     expect(Entry::query()->count())->toBe(2);
 });
 
@@ -159,7 +160,7 @@ it('withdraws the billing mark with a reason, and the period takes changes again
     $this->actingAs($treasurer)->post("/work-hours/period-bills/{$bill->id}/withdraw", ['reason' => 'Made-up: invoices voided'])->assertRedirect('/work-hours/periods/2026-07-01/shortfall');
 
     expect($bill->fresh()->withdrawn_at)->not->toBeNull();
-    $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2026-12-15', 'hours' => '2'])->assertSessionHasNoErrors();
+    $this->actingAs($tenant)->post('/work-hours/record', RecordForm::line(['task_id' => $task->id, 'work_date' => '2026-12-15', 'hours' => '2']))->assertSessionHasNoErrors();
 });
 
 it('shows what was billed beside the live figures when they no longer agree', function () {

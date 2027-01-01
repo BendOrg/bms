@@ -31,7 +31,7 @@ You see these pages if you are in the Finance Team, the Admin Team or the Bookke
 1. Open Work hours, then "Hours periods". Can you tell which lots are short? Do the hours match what you know?
 2. Open "Tasks this period", choose a task, and move one of its entries to another task.
 3. Log a paper sheet and enter its lines.
-4. Open "GM summary". Would you be happy to show it at a General Meeting?
+4. Open "Period overview" in the Work hours menu. Would you be happy to show it at a General Meeting?
 5. As the bookkeeper, mark a period that has ended as billed. Its entries can no longer be moved until the billing mark is withdrawn.
 
 ## Things that look wrong but are not
@@ -42,7 +42,7 @@ The groups and projects come from the work categories of the old BMS, and the ta
 
 BMS asks you to check your details before anything else opens. This is what every resident will see the first time.
 
-On the GM summary, the hours by group can add up to more than "Hours done". Some hours reduce nobody's shortfall, for example those of someone who does not live on a lot, and the note at the bottom of the page explains this.
+On the period overview, the hours by group can add up to more than "Hours done". Some hours reduce nobody's shortfall, for example those of someone who does not live on a lot, and the note at the bottom of the page explains this.
 
 Electricity is not built yet, so it is not in the menu.
 

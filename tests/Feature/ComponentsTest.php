@@ -80,7 +80,7 @@ it('shows a figure on a card in two sizes', function () {
     $md = Blade::render('<x-stat label="Hours owed" size="md">600</x-stat>');
 
     expect($lg)->toContain('tone-amber tone-edge')->toContain('min-w-0')->toContain('<p class="text-lg text-muted">Hours short</p>')->toContain('@container')->toContain('15cqi')
-        ->and($md)->toContain('tone-teal tone-edge')->toContain('<p class="text-sm text-muted">Hours owed</p>')->toContain('<p class="text-3xl font-bold tabular-nums">600</p>');
+        ->and($md)->toContain('tone-teal tone-edge')->toContain('<p class="text-sm text-muted">Hours owed</p>')->toContain('<p class="text-[clamp(1.25rem,15cqi,1.875rem)] leading-tight font-bold tabular-nums">600</p>');
 });
 
 it('gives a card title its level', function () {

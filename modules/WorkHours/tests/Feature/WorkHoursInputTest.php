@@ -10,6 +10,7 @@ use Modules\WorkHours\Entries\EntryRules;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\ProjectLists;
+use Tests\Support\RecordForm;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -46,17 +47,16 @@ it('states the rules of a line of hours once, with the form\'s words (#207)', fu
     expect(EntryRules::wantsNewTask($new))->toBeTrue()
         ->and(EntryRules::wantsNewTask(['task_id' => 'new']))->toBeTrue()
         ->and(EntryRules::wantsNewTask(['task_id' => '7']))->toBeFalse()
-        ->and(wiErrors($new))->toBe(['new_task_name' => ['Give the new task a name of up to 160 characters.']])
-        ->and(wiErrors(['new_task_name' => 'Made-up', 'new_task_scope' => str_repeat('x', 401)] + $new))->toBe(['new_task_scope' => ['Keep the scope to 400 characters.']]);
+        ->and(wiErrors($new))->toBe(['new_task_name' => ['Give the new task a name of up to 160 characters.']]);
 });
 
 it('gives the record form the same words from its form request (#207)', function () {
     $user = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
     $task = Task::factory()->approved()->create();
 
-    $this->actingAs($user)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '1.255'])
-        ->assertSessionHasErrors(['hours' => 'Give the hours with at most two decimals.']);
-    $this->actingAs($user)->post('/work-hours/record', ['task_id' => 'new', 'project_id' => $task->project_id, 'work_date' => '2027-01-15', 'hours' => '1'])
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '1.255']))
+        ->assertSessionHasErrors(['lines.0.hours' => 'Give the hours with at most two decimals.']);
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(['task_id' => 'new', 'project_id' => $task->project_id, 'work_date' => '2027-01-15', 'hours' => '1']))
         ->assertSessionHasErrors(['new_task_name' => 'Give the new task a name of up to 160 characters.']);
 });
 

@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Modules\Register\Models\Household;
@@ -15,17 +16,25 @@ use Modules\Register\Occupancy\Withdrawals;
 use Modules\Register\Pages\LotPage;
 
 /**
- * One lot's page, for whoever may see that lot (see-lot): officers and auditors see its history too, a
- * resident or owner the current and upcoming records only. Adding and editing a lot need edit-register.
+ * One lot's page, for officers and auditors, its history too. A resident or owner sees the current and upcoming
+ * records of their lots on My details, where this page's address leads them. Adding and editing a lot need edit-register.
  */
 class LotController extends Controller
 {
     public function __construct(private readonly Withdrawals $withdrawals) {}
 
-    public function show(Request $request, int $lot, LotPage $page): View
+    public function show(Request $request, int $lot, LotPage $page): View|RedirectResponse
     {
         $lot = Lot::current()->findOrFail($lot);
         Gate::authorize('see-lot', $lot);
+
+        // Whoever does not see the register finds their own lots on My details (#474). The browser keeps a #stay-12
+        // of the address, as the one followed here names none; the message of a save goes along.
+        if (Gate::denies('view-register')) {
+            Session::reflash();
+
+            return redirect()->route('register.me');
+        }
 
         return view('register::lots.show', $page->data($lot, $request->user()));
     }

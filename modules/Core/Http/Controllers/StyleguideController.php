@@ -17,7 +17,7 @@ class StyleguideController extends Controller
     public function __invoke(Request $request): View
     {
         abort_if(app()->isProduction(), 404);
-        abort_unless($request->user()?->isSystemAdmin(), 403, 'Only a system admin sees the style guide.');
+        abort_unless($request->user()?->actsAsSystemAdmin(), 403, 'Only a system admin sees the style guide.');
 
         return view('core::styleguide');
     }

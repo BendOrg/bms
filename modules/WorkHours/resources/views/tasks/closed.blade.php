@@ -52,13 +52,13 @@
             <tbody>
                 @foreach ($tasks as $task)
                     <tr>
-                        <td><span class="font-semibold">{{ $task->name }}</span><span class="block text-muted">{{ $task->project->group->label() }} › {{ $task->project->name }}</span></td>
+                        <td><span class="font-semibold">{{ $task->name }}</span>@if ($task->is_board) <x-badge kind="muted">Job</x-badge>@endif<span class="block text-muted">{{ $task->project->group->label() }} › {{ $task->project->name }}</span></td>
                         <td>@date($task->closed_at)@if ($task->closedBy)<span class="block text-muted">by {{ $task->closedBy->name }}</span>@endif</td>
                         <td>
                             @if ($task->project->completed_at !== null)
                                 <span class="text-muted">Reopen its project first</span>
                             @else
-                                <form method="POST" action="{{ route('wh.tasks.reopen', $task->id, false) }}">
+                                <form method="POST" action="{{ $task->boardJob !== null ? route('wh.board.reopen', $task->boardJob->id, false) : route('wh.tasks.reopen', $task->id, false) }}">
                                     @csrf
                                     <input type="hidden" name="back" value="closed">
                                     <input type="hidden" name="group" value="{{ $picked?->id }}">

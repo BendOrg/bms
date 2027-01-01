@@ -31,7 +31,7 @@ class AddContactsController extends Controller
     {
         $data = $request->validate(['batch' => ['required', 'string', 'max:20000']], ['batch.required' => 'Enter at least one contact.']);
 
-        [$rows, $errors] = $this->parseBatch($data['batch'], $request->user()->isSystemAdmin());
+        [$rows, $errors] = $this->parseBatch($data['batch'], $request->user()->actsAsSystemAdmin());
         if ($rows === [] && $errors === []) {
             $errors[] = 'Enter at least one contact.';
         }

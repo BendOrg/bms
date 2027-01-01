@@ -19,6 +19,7 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\ViewingAs;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Contacts\CarerLinks;
 use Modules\Core\CoreServiceProvider;
@@ -252,6 +253,15 @@ class Contact extends Authenticatable
     public function isSystemAdmin(): bool
     {
         return $this->login === LoginKind::SystemAdmin;
+    }
+
+    /**
+     * Whether the person logged in may use a system admin's rights now: not while they view BMS as an access
+     * group (#469). Ask this about whoever is acting, and isSystemAdmin() for what a contact's log-in is.
+     */
+    public function actsAsSystemAdmin(): bool
+    {
+        return $this->isSystemAdmin() && app(ViewingAs::class)->group($this) === null;
     }
 
     /** A log-in kept for someone who left Bend: their own details and hours only. */

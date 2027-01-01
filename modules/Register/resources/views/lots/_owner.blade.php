@@ -4,6 +4,8 @@
     $past = ! $owner->hasNotEndedBy($today);
     // One definition of owning on a day (#182): a buyer entered ahead is not an owner yet, the seller still is.
     $current = $owner->isOwningOn($today);
+    // BMS always ticks one owner; with several, somebody still says whether it is the right one (#475).
+    $confirmPayer = $owner->receives_invoice && $ownersNow > 1 && $owner->invoice_chosen_at === null;
     $seesOwnerAgent = $history || $ownerControls;
     $changesThisAgent = in_array($owner->id, $agentChangeable, true);
 @endphp
@@ -51,16 +53,17 @@
             <x-fact label="Invoices">
                 @if ($owner->receives_invoice)
                     Receives the lot's invoices
+                    @if ($confirmPayer && $choosesPayer)<x-help as="span" class="block">Is that right? If another owner pays, press "Send the invoices here" on theirs.</x-help>@endif
                 @else
                     <span class="text-muted">Another owner receives them</span>
-                    @can('edit-register')
-                        <x-slot:actions>
-                            <form method="POST" action="{{ route('register.lots.owners.receives-invoice', ['lot' => $lot->id, 'owner' => $owner->id], false) }}">
-                                @csrf
-                                <x-link type="submit" class="text-sm">Send the invoices here</x-link>
-                            </form>
-                        </x-slot:actions>
-                    @endcan
+                @endif
+                @if ($choosesPayer && ($confirmPayer || ! $owner->receives_invoice))
+                    <x-slot:actions>
+                        <form method="POST" action="{{ route($ownerControls ? 'register.my-lots.lot-owners.receives-invoice' : 'register.lots.owners.receives-invoice', ['lot' => $lot->id, 'owner' => $owner->id], false) }}">
+                            @csrf
+                            <x-button variant="secondary" size="sm">{{ $confirmPayer ? "Yes, that's right" : 'Send the invoices here' }}</x-button>
+                        </form>
+                    </x-slot:actions>
                 @endif
             </x-fact>
         @endif

@@ -10,6 +10,7 @@ use Modules\Core\Access\StarterGroups;
 use Modules\Core\Console\NightlyJobs;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
+use Modules\Core\Pages\Checklist;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
 use Modules\Core\Pages\PageSlots;
@@ -26,9 +27,11 @@ use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Groups\GroupPages;
 use Modules\WorkHours\Import\WorkHoursImporter;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
+use Modules\WorkHours\Obligations\OwnCurrency;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\RequestMemo;
 use Modules\WorkHours\Pages\HomeLines;
+use Modules\WorkHours\Pages\JobRowComposer;
 use Modules\WorkHours\Pages\TaskRowComposer;
 use Modules\WorkHours\Privacy\WorkHoursPersonalData;
 use Modules\WorkHours\Register\RegisterPages;
@@ -48,7 +51,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             owns: [
                 'Recording hours and withdrawing entries',
                 'Hours owed, periods, exemptions and carry-over',
-                'GM reports, the shortfall list and possible doubles',
+                'The period overview, the shortfall list and possible doubles',
                 'Paper sheets',
                 'Projects, tasks and the job board',
                 'The wh. policy settings',
@@ -79,9 +82,11 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             'view-wh-periods' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN, StarterGroups::AUDITORS],
             'view-wh-households' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
             'keep-doubles' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN],
+            'view-wh-billing' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
             'bill-wh-periods' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
             'manage-wh-org-deals' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
-            'view-wh-reports' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN, StarterGroups::AUDITORS],
+            'view-wh-lot-hours' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN, StarterGroups::AUDITORS],
+            'view-wh-reports' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN, StarterGroups::CONVENORS, StarterGroups::RESIDENTS, StarterGroups::AUDITORS],
             'manage-exemptions' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
             'view-exemptions' => [StarterGroups::FINANCE, StarterGroups::ADMIN, StarterGroups::AUDITORS],
             'manage-paper-sheets' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN],
@@ -148,13 +153,14 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
     protected function bootModule(): void
     {
         // Work hours' parts of the register's pages, its check before a move-in, and before a group is withdrawn.
-        RegisterPages::register($this->app->make(PageSlots::class), $this->app->make(MoveInChecks::class), $this->app->make(GroupWithdrawalChecks::class));
+        RegisterPages::register($this->app->make(PageSlots::class), $this->app->make(MoveInChecks::class), $this->app->make(GroupWithdrawalChecks::class), $this->app->make(OwnCurrency::class));
         // A group's open projects on the group's own page (#417).
         GroupPages::register($this->app->make(PageSlots::class));
         // Its tiles, the viewer's hours and the jobs waiting for their roles on the home page (#396).
-        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
+        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class), $this->app->make(Checklist::class));
         // What a task row may offer is worked out here, not in the view (#220).
         View::composer('workhours::tasks._row', TaskRowComposer::class);
+        View::composer('workhours::tasks._job', JobRowComposer::class);
 
         $menu = $this->app->make(Menu::class);
         $menu->fold(self::KEY, 'Work hours', 50);
@@ -164,7 +170,9 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             new MenuItem(self::KEY, 'Task lists', 'wh.tasks.index', 'record-own-hours', pattern: 'wh.tasks.*', order: 12),
             new MenuItem(self::KEY, 'Job board', 'wh.board.index', 'use-board', pattern: 'wh.board.*', order: 14),
             new MenuItem(self::KEY, 'Hours periods', 'wh.periods.current', 'view-wh-periods', pattern: 'wh.periods.*', order: 20),
-            new MenuItem(self::KEY, 'GM reports', 'wh.reports.current', 'view-wh-reports', pattern: 'wh.periods.summary', order: 30),
+            new MenuItem(self::KEY, 'Billing', 'wh.billing.current', 'view-wh-billing', pattern: 'wh.periods.billing', order: 25),
+            // Every resident may hold this one: it names nobody (#468).
+            new MenuItem(self::KEY, 'Period overview', 'wh.reports.current', 'view-wh-reports', pattern: 'wh.periods.summary', order: 16),
             new MenuItem(self::KEY, 'Exemptions', 'wh.exemptions.index', 'view-exemptions', pattern: 'wh.exemptions.*', order: 40),
             new MenuItem(self::KEY, 'Paper sheets', 'wh.paper.index', 'manage-paper-sheets', pattern: 'wh.paper.*', order: 50),
         );

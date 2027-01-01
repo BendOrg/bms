@@ -3,12 +3,15 @@
 namespace Modules\Groups;
 
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Events\ContactWithdrawn;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
+use Modules\Core\Pages\Checklist;
+use Modules\Core\Pages\ChecklistItem;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
 use Modules\Core\Privacy\PersonalData;
@@ -77,6 +80,15 @@ class GroupsServiceProvider extends ModuleServiceProvider
         Contact::resolveRelationUsing('memberships', GroupMemberships::relation(...));
         // A contact withdrawn in Core leaves Bend's groups (domain events: docs/current-state.md).
         Event::listen(ContactWithdrawn::class, LeaveGroupsOnWithdrawal::class);
+
+        // On the home page's checklist until one is in a group (#475): for whoever can join one. A role counts, so
+        // someone with a seat on the committee is in a group.
+        $this->app->make(Checklist::class)->add(self::KEY, function (Contact $person): array {
+            $joining = Gate::forUser($person)->allows('view-groups') ? GroupMemberships::joining($person) : null;
+
+            return $joining === null ? [] : [new ChecklistItem('Join a group: a focus group or a team',
+                route('groups.index', [], false), $joining['memberships'] !== [] || $joining['roleGroups'] !== [])];
+        }, 90);
 
         // Between My details (40) and Work hours (50).
         $this->app->make(Menu::class)->add(null,

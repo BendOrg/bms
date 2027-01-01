@@ -18,6 +18,7 @@ use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Tests\Support\GroupsFixture;
+use Tests\Support\RecordForm;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -57,7 +58,7 @@ it('records a neighbour\'s hours on a listed task, credited to themselves', func
 
     $this->actingAs($user)->get('/work-hours/record')->assertOk()->assertSee('Record time')->assertSee('Made-up weeding task');
 
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task))->assertRedirect('/work-hours/record');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task)))->assertRedirect('/work-hours/record');
 
     $entry = Entry::query()->sole();
     expect($entry->entered_by)->toBe($user->id)
@@ -76,9 +77,9 @@ it('refuses a future date and a date before the recording window', function () {
     [$user] = rtResident();
     $task = rtTask();
 
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2027-01-21']))->assertSessionHasErrors('work_date');
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2026-06-30']))->assertSessionHasErrors('work_date');
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => 'not a date']))->assertSessionHasErrors('work_date');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['work_date' => '2027-01-21'])))->assertSessionHasErrors('lines.0.work_date');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['work_date' => '2026-06-30'])))->assertSessionHasErrors('lines.0.work_date');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['work_date' => 'not a date'])))->assertSessionHasErrors('lines.0.work_date');
 
     expect(Entry::query()->count())->toBe(0);
 });
@@ -88,8 +89,8 @@ it('closes the previous period once the cut-off has passed', function () {
     $task = rtTask([], $user);
     $this->travelTo(CarbonImmutable::parse('2027-02-05 10:00'));
 
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2026-12-31']))->assertSessionHasErrors('work_date');
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2027-01-01']))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['work_date' => '2026-12-31'])))->assertSessionHasErrors('lines.0.work_date');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['work_date' => '2027-01-01'])))->assertSessionHasNoErrors();
 
     expect(Entry::query()->count())->toBe(1);
 });
@@ -99,9 +100,9 @@ it('refuses hours of 0 or less, with more than two decimals, or above the day\'s
     $task = rtTask([], $user);
 
     foreach (['0', '-1', '2.555', '17', 'lots', ''] as $hours) {
-        $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => $hours]))->assertSessionHasErrors('hours');
+        $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['hours' => $hours])))->assertSessionHasErrors('lines.0.hours');
     }
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => '16']))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['hours' => '16'])))->assertSessionHasNoErrors();
 
     expect(Entry::query()->pluck('hours')->all())->toBe([16.0]);
 });
@@ -111,8 +112,8 @@ it('reads the day\'s maximum from the setting', function () {
     [$user] = rtResident();
     $task = rtTask([], $user);
 
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => '9']))->assertSessionHasErrors('hours');
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => '9', 'work_date' => '2026-12-30']))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['hours' => '9'])))->assertSessionHasErrors('lines.0.hours');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['hours' => '9', 'work_date' => '2026-12-30'])))->assertSessionHasNoErrors();
 });
 
 it('refuses a declined, closed, withdrawn or board task, and a task in a completed project', function () {
@@ -125,20 +126,11 @@ it('refuses a declined, closed, withdrawn or board task, and a task in a complet
     $finished = rtTask(['project_id' => Project::factory()->create(['completed_at' => now()])->id]);
 
     foreach ([$declined, $closed, $withdrawn, $board, $finished] as $task) {
-        $this->actingAs($user)->post('/work-hours/record', rtInput($task))->assertSessionHasErrors('task_id');
+        $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task)))->assertSessionHasErrors('task_id');
     }
-    $this->actingAs($user)->post('/work-hours/record', rtInput($declined, ['task_id' => 999999]))->assertSessionHasErrors('task_id');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($declined, ['task_id' => 999999])))->assertSessionHasErrors('task_id');
 
     expect(Entry::query()->count())->toBe(0);
-});
-
-it('takes a board task only when the caller asks for board tasks', function () {
-    [$user] = rtResident();
-    $board = Task::factory()->approved()->board()->create();
-
-    $entry = app(RecordEntry::class)->handle($user, rtInput($board), allowBoard: true);
-
-    expect($entry->task_id)->toBe($board->id);
 });
 
 it('adds a new task while recording, and emails nobody (#462)', function () {
@@ -148,14 +140,13 @@ it('adds a new task while recording, and emails nobody (#462)', function () {
     [, $convenorPerson] = rtResident();
     GroupsFixture::convenor($project->group, $convenorPerson);
 
-    $this->actingAs($user)->post('/work-hours/record', [
-        'task_id' => 'new', 'project_id' => $project->id, 'new_task_name' => 'Made-up new job', 'new_task_scope' => 'Made-up scope',
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line([
+        'task_id' => 'new', 'project_id' => $project->id, 'new_task_name' => 'Made-up new job',
         'work_date' => '2027-01-15', 'hours' => '3',
-    ])->assertSessionHasNoErrors();
+    ]))->assertSessionHasNoErrors();
 
     $task = Task::query()->where('name', 'Made-up new job')->sole();
-    expect($task->scope)->toBe('Made-up scope')
-        ->and($task->project_id)->toBe($project->id)
+    expect($task->project_id)->toBe($project->id)
         ->and(Entry::query()->sole()->task_id)->toBe($task->id);
     Mail::assertNothingOutgoing();
 });
@@ -164,32 +155,29 @@ it('adds no task when the entry is refused', function () {
     [$user] = rtResident();
     $project = Project::factory()->create();
 
-    $this->actingAs($user)->post('/work-hours/record', [
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line([
         'task_id' => 'new', 'project_id' => $project->id, 'new_task_name' => 'Made-up new job',
         'work_date' => '2027-01-15', 'hours' => '0',
-    ])->assertSessionHasErrors('hours');
+    ]))->assertSessionHasErrors('lines.0.hours');
 
     expect(Task::query()->count())->toBe(0);
     Mail::assertNothingSent();
 });
 
-it('counts hours for a household member or someone they care for, and nobody else', function () {
+it('lets a resident give their hours to anyone who lived at Bend that day, in any household (#477)', function () {
     [$user, $person] = rtResident();
-    $household = Household::factory()->create();
-    Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id]);
-    $partner = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Partner']);
-    Occupancy::factory()->create(['contact_id' => $partner->id, 'household_id' => $household->id, 'role' => 'family']);
-    $cared = Contact::factory()->caredForBy($person)->create(['first_name' => 'Madeup', 'last_name' => 'Cared']);
-    // Hours count only for someone who lived at Bend on the day (#417): the person they care for lives in another house.
-    Occupancy::factory()->create(['contact_id' => $cared->id, 'role' => 'family']);
-    $stranger = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Stranger']);
+    $partner = rtLivesHere('Partner');
+    $cared = rtLivesHere('Neighbour');
+    Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Outsider']);
+    $outsider = Contact::query()->where('last_name', 'Outsider')->sole();
     $task = rtTask([], $person);
 
-    $this->actingAs($user)->get('/work-hours/record')->assertSee('Madeup Partner')->assertSee('Madeup Cared')->assertDontSee('Madeup Stranger');
+    $html = $this->actingAs($user)->get('/work-hours/record')->assertSee('Who do these hours count for?')->assertSee('Madeup Partner')->assertSee('Madeup Neighbour')->assertDontSee('Madeup Outsider')->getContent();
+    expect(substr_count($html, '<option value="'.$person->id.'"'))->toBe(0);
 
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['credit_contact_id' => $partner->id]))->assertSessionHasNoErrors();
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['credit_contact_id' => $cared->id]))->assertSessionHasNoErrors();
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['credit_contact_id' => $stranger->id]))->assertSessionHasErrors('credit_contact_id');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['credit_contact_id' => $partner->id])))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['credit_contact_id' => $cared->id])))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['credit_contact_id' => $outsider->id])))->assertSessionHasErrors('lines.0.credit_contact_id');
 
     $entries = Entry::query()->orderBy('id')->get();
     expect($entries)->toHaveCount(2)
@@ -204,7 +192,7 @@ it('lets the Secretary record for another person', function () {
     $task = rtTask([], $worker);
 
     $this->actingAs($secretary)->get('/work-hours/record')->assertOk()->assertSee('Madeup Worker');
-    $this->actingAs($secretary)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $worker->id]))->assertSessionHasNoErrors();
+    $this->actingAs($secretary)->post('/work-hours/record', RecordForm::line(rtInput($task, ['worker_contact_id' => $worker->id])))->assertSessionHasNoErrors();
 
     $entry = Entry::query()->sole();
     expect($entry->worker_contact_id)->toBe($worker->id)
@@ -218,9 +206,9 @@ it('does not let a neighbour record for another worker, or the auditor record at
     $other = Contact::factory()->create();
     $task = rtTask();
 
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $other->id]))->assertForbidden()->assertSee('You may not record hours for someone else.');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['worker_contact_id' => $other->id])))->assertForbidden()->assertSee('You may not record hours for someone else.');
     $this->actingAs($auditor)->get('/work-hours/record')->assertForbidden();
-    $this->actingAs($auditor)->post('/work-hours/record', rtInput($task))->assertForbidden();
+    $this->actingAs($auditor)->post('/work-hours/record', RecordForm::line(rtInput($task)))->assertForbidden();
 
     expect(Entry::query()->count())->toBe(0);
 });
@@ -268,8 +256,8 @@ it('puts 31 December and 1 January entries in their own periods', function () {
     [$user] = rtResident();
     $task = rtTask([], $user);
 
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2026-12-31']))->assertSessionHasNoErrors();
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2027-01-01']))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['work_date' => '2026-12-31'])))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['work_date' => '2027-01-01'])))->assertSessionHasNoErrors();
 
     $calendar = app(PeriodCalendar::class);
     $periods = Entry::query()->orderBy('work_date')->get()->map(fn (Entry $entry) => $calendar->containing(CarbonImmutable::parse($entry->work_date))->key())->all();
@@ -282,7 +270,7 @@ it('strikes a withdrawn entry through on the record page', function () {
     $entry->withdraw('Made-up: wrong day');
 
     expect($this->actingAs($user)->get('/work-hours/record')->getContent())
-        ->toMatch('/<td class="line-through">Made-up struck line<\/td>/');
+        ->toMatch('/<td class="line-through">(?:(?!<\/td>).)*Made-up struck line/s');
 });
 
 it('checks who may withdraw each of 20 entries without reading the settings for every row', function () {
@@ -360,8 +348,8 @@ it('refuses the second of two identical submits, and its form is sent only once 
 
     $this->actingAs($user)->get('/work-hours/record')->assertOk()->assertSee('action="/work-hours/record" data-submit-once', false);
 
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task))->assertRedirect('/work-hours/record');
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task))->assertSessionHasErrors('doubles');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task)))->assertRedirect('/work-hours/record');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task)))->assertSessionHasErrors('lines.0.doubles');
 
     expect(Entry::query()->count())->toBe(1);
 });
@@ -407,10 +395,10 @@ it('takes a new task picked under its project in the task steps, as "new:<projec
     $project = Project::factory()->create();
     GroupsFixture::member($project->group, $user, '2020-01-01');
 
-    $this->actingAs($user)->post('/work-hours/record', [
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line([
         'task_id' => 'new:'.$project->id, 'project_id' => '', 'new_task_name' => 'Made-up new job',
         'work_date' => '2027-01-15', 'hours' => '3',
-    ])->assertSessionHasNoErrors();
+    ]))->assertSessionHasNoErrors();
 
     expect(Task::query()->where('name', 'Made-up new job')->sole()->project_id)->toBe($project->id);
 });
@@ -428,9 +416,9 @@ it('offers a new task under every project in the task steps, and comes back to i
         ->and($html)->toContain('data-hidden-with-picker="task_id"')
         ->and($html)->toContain('data-reveal-for="task_id"');
 
-    $this->followingRedirects()->from('/work-hours/record')->post('/work-hours/record', [
+    $this->followingRedirects()->from('/work-hours/record')->post('/work-hours/record', RecordForm::line([
         'task_id' => 'new:'.$project->id, 'new_task_name' => '', 'work_date' => '2027-01-15', 'hours' => '3',
-    ])->assertOk()->assertSee('data-picker-value="new:'.$project->id.'"', false);
+    ]))->assertOk()->assertSee('data-picker-value="new:'.$project->id.'"', false);
 });
 
 /** A person with a home at Bend from $in, and up to $out when given (#417). */
@@ -456,13 +444,13 @@ it('offers the hours only to people who lived at Bend on the work date, as the d
 
     // The form opens on today's date, 20 January 2027; the date field reloads the list.
     $html = $this->get('/work-hours/record')->assertOk()->getContent();
-    preg_match('/<select name="credit_contact_id".*?<\/select>/s', $html, $list);
+    preg_match('/<select name="lines\[0\]\[credit_contact_id\]".*?<\/select>/s', $html, $list);
     expect($html)->toContain('hx-get="/work-hours/record/people"')
         ->and($list[0])->toContain('Madeup Newcomer')->toContain('Madeup Owner')->toContain('Madeup Stayer')
         ->not->toContain('Madeup Leaver')->not->toContain('Madeup Visitor')->not->toContain('Madeup Outsider');
 
     // A date back in November: the leaver still lived here, the newcomer not yet.
-    $this->get('/work-hours/record/people?work_date=2026-11-15')->assertOk()
+    $this->get('/work-hours/record/people?lines[3][work_date]=2026-11-15')->assertOk()
         ->assertSee('Madeup Leaver')->assertSee('Madeup Stayer')
         ->assertDontSee('Madeup Newcomer')->assertDontSee('Madeup Outsider')->assertDontSee('Madeup Visitor');
 });
@@ -473,15 +461,28 @@ it('refuses hours counted for someone who did not live at Bend on the work date 
     $worker = rtLivesHere('Worker');
     $task = rtTask([], $worker);
 
-    $this->actingAs($treasurer)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $worker->id, 'credit_contact_id' => $leaver->id]))
-        ->assertSessionHasErrors(['credit_contact_id' => 'These hours can count only for someone who lived at Bend or owned a lot there on that day.']);
-    $this->actingAs($treasurer)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $worker->id, 'credit_contact_id' => $leaver->id, 'work_date' => '2026-11-15']))
+    $this->actingAs($treasurer)->post('/work-hours/record', RecordForm::line(rtInput($task, ['worker_contact_id' => $worker->id, 'credit_contact_id' => $leaver->id])))
+        ->assertSessionHasErrors(['lines.0.credit_contact_id' => 'These hours can count only for someone who lived at Bend or owned a lot there on that day.']);
+    $this->actingAs($treasurer)->post('/work-hours/record', RecordForm::line(rtInput($task, ['worker_contact_id' => $worker->id, 'credit_contact_id' => $leaver->id, 'work_date' => '2026-11-15'])))
         ->assertSessionHasNoErrors();
 
     expect(Entry::query()->sole()->credit_contact_id)->toBe($leaver->id);
 });
 
-it('offers a neighbour only the household members who lived with them on the work date (#417)', function () {
+it('shows a resident today\'s people for a date that takes no hours, and not who lived at Bend back then (#477)', function (string $date) {
+    [$user] = rtResident();
+    rtLivesHere('Stayer');
+    rtLivesHere('Longgone', '2015-01-01', '2018-01-01');
+    rtLivesHere('Comingsoon', '2028-01-01');
+    $this->actingAs($user);
+
+    $this->get("/work-hours/record/people?lines[0][work_date]={$date}")->assertOk()
+        ->assertSee('Madeup Stayer')->assertDontSee('Madeup Longgone')->assertDontSee('Madeup Comingsoon');
+    $this->withSession(['_old_input' => ['lines' => [['work_date' => $date]]]])->get('/work-hours/record')->assertOk()
+        ->assertSee('Madeup Stayer')->assertDontSee('Madeup Longgone')->assertDontSee('Madeup Comingsoon');
+})->with(['2016-06-01', '2028-06-01']);
+
+it('offers a resident only the people who lived at Bend on the work date (#417)', function () {
     [$user, $person] = rtResident();
     $household = Household::factory()->create();
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id]);
@@ -490,10 +491,10 @@ it('offers a neighbour only the household members who lived with them on the wor
     $task = rtTask([], $person);
     $this->actingAs($user);
 
-    $this->get('/work-hours/record/people?work_date=2027-01-15')->assertOk()->assertSee('Madeup Partner');
-    $this->get('/work-hours/record/people?work_date=2027-01-05')->assertOk()->assertDontSee('Madeup Partner');
-    $this->post('/work-hours/record', rtInput($task, ['work_date' => '2027-01-05', 'credit_contact_id' => $partner->id]))
-        ->assertSessionHasErrors('credit_contact_id');
+    $this->get('/work-hours/record/people?lines[3][work_date]=2027-01-15')->assertOk()->assertSee('Madeup Partner');
+    $this->get('/work-hours/record/people?lines[3][work_date]=2027-01-05')->assertOk()->assertDontSee('Madeup Partner');
+    $this->post('/work-hours/record', RecordForm::line(rtInput($task, ['work_date' => '2027-01-05', 'credit_contact_id' => $partner->id])))
+        ->assertSessionHasErrors('lines.0.credit_contact_id');
 });
 
 it('offers as the worker only people who lived at Bend or owned a lot there on the work date, and refuses anyone else (#417)', function () {
@@ -505,15 +506,15 @@ it('offers as the worker only people who lived at Bend or owned a lot there on t
     $this->actingAs($treasurer);
 
     $html = $this->get('/work-hours/record')->assertOk()->getContent();
-    preg_match('/<select name="worker_contact_id".*?<\/select>/s', $html, $workers);
-    expect($html)->toContain('hx-include="[name=\'worker_contact_id\'],[name=\'credit_contact_id\']"')
+    preg_match('/<select name="lines\[0\]\[worker_contact_id\]".*?<\/select>/s', $html, $workers);
+    expect($html)->toContain('hx-include="#line-0-people select"')
         ->and($workers[0])->toContain('Madeup Stayer')->not->toContain('Madeup Leaver')->not->toContain('Madeup Outsider');
-    $this->get('/work-hours/record/people?work_date=2026-11-15&worker_contact_id='.$leaver->id)->assertOk()
+    $this->get('/work-hours/record/people?lines[3][work_date]=2026-11-15&lines[3][worker_contact_id]='.$leaver->id)->assertOk()
         ->assertSee('<option value="'.$leaver->id.'" selected', false)->assertDontSee('Madeup Outsider');
 
-    $this->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $leaver->id]))
-        ->assertSessionHasErrors(['worker_contact_id' => 'Pick someone who lived at Bend or owned a lot there on that day.']);
-    $this->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $leaver->id, 'work_date' => '2026-11-15']))->assertSessionHasNoErrors();
+    $this->post('/work-hours/record', RecordForm::line(rtInput($task, ['worker_contact_id' => $leaver->id])))
+        ->assertSessionHasErrors(['lines.0.worker_contact_id' => 'Pick someone who lived at Bend or owned a lot there on that day.']);
+    $this->post('/work-hours/record', RecordForm::line(rtInput($task, ['worker_contact_id' => $leaver->id, 'work_date' => '2026-11-15'])))->assertSessionHasNoErrors();
     expect(Entry::query()->sole()->worker_contact_id)->toBe($leaver->id)
         ->and($stayer->id)->toBeInt();
 });

@@ -27,7 +27,7 @@ class TwoStepComposer
             'twoStep' => $twoStep,
             'required' => $this->rule->needs($contact),
             // Only a system admin resets another person's two-step log-in.
-            'mayReset' => $twoStep !== null && $viewer instanceof Contact && $viewer->isSystemAdmin() && ! $contact->is($viewer),
+            'mayReset' => $twoStep !== null && $viewer instanceof Contact && $viewer->actsAsSystemAdmin() && ! $contact->is($viewer),
         ]);
     }
 

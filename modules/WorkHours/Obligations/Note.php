@@ -35,6 +35,8 @@ final readonly class Note
         public array $lotNos = [],
         public ?Hours $owed = null,
         public ?Hours $done = null,
+        /** The rate is charged in the alternative currency (#467). */
+        public bool $inAlternative = false,
     ) {}
 
     /** The note in words, for a page. */
@@ -106,9 +108,9 @@ final readonly class Note
      *
      * @param  list<int>  $householdDays  days lived in, one per household someone lived in, most first
      */
-    public static function organisationAllHours(array $householdDays, int $periodDays, Hours $perHousehold, Hours $total, Money $rate): self
+    public static function organisationAllHours(array $householdDays, int $periodDays, Hours $perHousehold, Hours $total, Money $rate, bool $inAlternative = false): self
     {
-        return new self(NoteKind::OrganisationAllHours, days: $periodDays, householdDays: $householdDays, hours: $perHousehold, totalHours: $total, money: $rate);
+        return new self(NoteKind::OrganisationAllHours, days: $periodDays, householdDays: $householdDays, hours: $perHousehold, totalHours: $total, money: $rate, inAlternative: $inAlternative);
     }
 
     /**

@@ -16,6 +16,7 @@ use Modules\WorkHours\Obligations\PeriodTooFarAhead;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\PolicyFixture;
+use Tests\Support\RecordForm;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -109,8 +110,8 @@ it('refuses hours dated before the first version', function () {
     $task = Task::factory()->approved()->create();
 
     $this->actingAs($user)
-        ->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2016-06-30', 'hours' => '2', 'note' => 'Made-up'])
-        ->assertSessionHasErrors(['work_date' => 'No Work Contributions Policy was in force on 30 June 2016.']);
+        ->post('/work-hours/record', RecordForm::line(['task_id' => $task->id, 'work_date' => '2016-06-30', 'hours' => '2', 'note' => 'Made-up']))
+        ->assertSessionHasErrors(['lines.0.work_date' => 'No Work Contributions Policy was in force on 30 June 2016.']);
 });
 
 it('leaves a stored period alone when a later version is withdrawn', function () {

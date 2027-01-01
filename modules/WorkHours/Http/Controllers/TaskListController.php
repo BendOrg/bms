@@ -15,6 +15,7 @@ use Modules\WorkHours\Groups\GroupPages;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\AddTask;
+use Modules\WorkHours\Tasks\OwnTasks;
 use Modules\WorkHours\Tasks\ProjectLists;
 use Modules\WorkHours\Tasks\ReviewTask;
 use Modules\WorkHours\Tasks\TaskStatus;
@@ -30,6 +31,8 @@ class TaskListController extends Controller
         $groups = $this->groups->currentInTreeOrder();
         $managed = $groups->filter(fn (Group $group) => Gate::forUser($user)->allows('manage-group-tasks', $group))->values();
 
+        $closable = $groups->filter(fn (Group $group) => Gate::forUser($user)->allows('close-wh-tasks', $group))->pluck('id');
+
         $projects = ProjectLists::open($groups, withJobs: true);
 
         // One box per head (the committee or a focus group), in tree order, with a fold inside for each of its
@@ -43,12 +46,16 @@ class TaskListController extends Controller
             $heads[$head->id] ??= ['head' => $head, 'projectCount' => 0, 'taskCount' => 0, 'groups' => []];
             $heads[$head->id]['projectCount'] += $groupProjects->count();
             $heads[$head->id]['taskCount'] += $taskCount;
-            $heads[$head->id]['groups'][] = ['group' => $group, 'own' => $group->is($head), 'projects' => $groupProjects, 'taskCount' => $taskCount, 'manages' => $managed->contains('id', $group->id)];
+            $heads[$head->id]['groups'][] = ['group' => $group, 'own' => $group->is($head), 'projects' => $groupProjects, 'taskCount' => $taskCount, 'closes' => $closable->contains($group->id)];
         }
 
         return view('workhours::tasks.index', [
             'heads' => array_values($heads),
-            'managed' => $managed,
+            // The tasks the viewer has worked on: listed at the top, and starred below (#472).
+            'ownTasks' => $own = OwnTasks::open($user),
+            'ownTaskIds' => $own->modelKeys(),
+            'closesAny' => $closable->isNotEmpty(),
+            'canRecord' => Gate::forUser($user)->any(['record-own-hours', 'record-for-others']),
             'join' => GroupMemberships::joining($user),
             // A project hangs off a focus group or a team, never the committee itself (#371): ProjectController refuses it.
             'projectGroups' => $managed->reject(fn (Group $group) => $group->isCommittee())->values(),
@@ -67,10 +74,9 @@ class TaskListController extends Controller
         Gate::authorize('add-task');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
-            'scope' => ['nullable', 'string', 'max:400'],
         ], ['name.required' => 'Give the task a name.']);
 
-        $task = $addTask->handle($request->user(), $project, $data['name'], $data['scope'] ?? null);
+        $task = $addTask->handle($request->user(), $project, $data['name']);
 
         return redirect()->to(GroupPages::wayBack($request, $project->group_id, "project-{$project->id}", "project-{$project->id}"))->with('status', "The task \"{$task->name}\" is on the list.");
     }

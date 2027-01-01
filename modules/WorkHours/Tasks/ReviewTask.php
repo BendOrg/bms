@@ -78,7 +78,7 @@ class ReviewTask
 
     public function close(Contact $by, Task $task): void
     {
-        $this->mayManage($by, $task);
+        $this->mayClose($by, $task);
         $this->listed($task);
 
         $task->status = TaskStatus::Closed;
@@ -93,7 +93,7 @@ class ReviewTask
      */
     public function reopen(Contact $by, Task $task): void
     {
-        $this->mayManage($by, $task);
+        $this->mayClose($by, $task);
         if ($task->status !== TaskStatus::Closed || $task->getAttribute('withdrawn_at') !== null) {
             throw ValidationException::withMessages(['task' => 'Only a closed task can be reopened.']);
         }
@@ -110,11 +110,11 @@ class ReviewTask
         $task->save();
     }
 
-    private function mayManage(Contact $by, Task $task): void
+    private function mayClose(Contact $by, Task $task): void
     {
         $task->loadMissing('project.group');
-        if (Gate::forUser($by)->denies('manage-group-tasks', $task->project->group)) {
-            throw new AuthorizationException('You may not manage this group\'s tasks.');
+        if (Gate::forUser($by)->denies('close-wh-tasks', $task->project->group)) {
+            throw new AuthorizationException('Only the group\'s convenor or an officer closes and reopens its tasks.');
         }
         $this->notBoard($task);
     }

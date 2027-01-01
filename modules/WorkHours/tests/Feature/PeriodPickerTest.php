@@ -58,7 +58,7 @@ it('heads a task\'s entries page with the task\'s full path and gives it the pic
     $task = Task::factory()->create(['name' => 'Prune', 'project_id' => $project->id]);
 
     $this->actingAs($user)->get('/work-hours/periods/2027-01-01/tasks/'.$task->id)->assertOk()
-        ->assertSeeInOrder(['<h1', 'Gardens › Trees › Prune', 'Jan 2027', '</h1>'], false)
+        ->assertSeeInOrder(['<h1', 'Gardens › Trees', 'Prune', 'Jan 2027', '</h1>'], false)
         ->assertSee('name="to" value="task"', false)
         ->assertSee('name="task" value="'.$task->id.'"', false)
         ->assertSee('<option value="2027-01-01" selected>', false);
@@ -74,5 +74,6 @@ it('gives every period page the picker, and opens each of them (#417)', function
         ->assertRedirect('/work-hours/periods/2026-07-01'.$path);
 })->with([
     'shortfall' => ['shortfall', '/shortfall'],
+    'billing' => ['billing', '/billing'],
     'doubles' => ['doubles', '/doubles'],
 ]);

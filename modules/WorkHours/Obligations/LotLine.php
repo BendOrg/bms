@@ -24,6 +24,7 @@ final readonly class LotLine
      * @param  array<int, ?int>  $householdPayerIds  the contacts of $householdPayers, by household id (#191)
      * @param  bool  $pooled  an organisation's lot whose short is its share of the organisation's pooled shortfall (#411)
      * @param  bool  $countsHouseholds  the lot pays for what each household is short, so a household can be missing hours or have some over (#450)
+     * @param  ?float  $passOnHours  the hours worked that $passOn pays for; null when it is not for hours worked (#467)
      */
     public function __construct(
         public LotFact $lot,
@@ -45,6 +46,7 @@ final readonly class LotLine
         public array $householdPayerIds = [],
         public bool $pooled = false,
         public bool $countsHouseholds = false,
+        public ?float $passOnHours = null,
     ) {
         $this->billTo = ObligationWords::billTo($mode, $payerName);
     }

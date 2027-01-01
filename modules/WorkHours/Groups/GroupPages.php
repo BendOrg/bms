@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Pages\PageSlots;
 use Modules\Groups\Models\Group;
+use Modules\WorkHours\Tasks\OwnTasks;
 use Modules\WorkHours\Tasks\ProjectLists;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
@@ -28,6 +29,10 @@ final class GroupPages
                 'group' => $group,
                 'projects' => ProjectLists::open(collect([$group]), withJobs: true)->get($group->id, collect()),
                 'managesGroup' => Gate::allows('manage-group-tasks', $group),
+                'closesGroup' => Gate::allows('close-wh-tasks', $group),
+                'ownTaskIds' => $user !== null ? OwnTasks::open($user)->modelKeys() : [],
+                'canRecord' => Gate::any(['record-own-hours', 'record-for-others']),
+                'canDecline' => Gate::allows('review-tasks'),
                 'canAdd' => $user !== null && $user->withdrawn_at === null && Gate::allows('add-task'),
             ];
         });

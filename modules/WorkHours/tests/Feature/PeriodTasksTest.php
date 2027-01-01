@@ -45,7 +45,7 @@ it('lists every task with hours this period under its focus group, the groups wi
 
     $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())->get('/work-hours/periods/2027-01-01/tasks')
         ->assertOk()
-        ->assertSeeInOrder(['Gardens', '6', 'Orchard crew › Trees › Prune', '6', '2', 'Hall', '3', 'Roof › Paint', '2', '1', 'Roof › Sweep', '1', '1'])
+        ->assertSeeInOrder(['Gardens', '6', 'Orchard crew › Trees', 'Prune', '6', '2', 'Hall', '3', 'Roof', 'Paint', '2', '1', 'Roof', 'Sweep', '1', '1'])
         // Each row starts below its heading: the heading's name is not repeated (#417).
         ->assertDontSee('Gardens › Orchard crew')->assertDontSee('Hall › Roof')
         ->assertSee('href="/work-hours/periods/2027-01-01/tasks/'.$prune->id.'"', false);

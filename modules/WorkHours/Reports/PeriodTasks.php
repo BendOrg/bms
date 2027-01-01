@@ -18,7 +18,7 @@ final class PeriodTasks
      * The heads (a team's parent group, else the group itself) with their tasks: heads most hours first (tree
      * order between equals), tasks in a head by team, project and name, alphabetically, whatever the case.
      *
-     * @return list<array{id: int, head: string, total: Hours, tasks: list<array{task: Task, path: string, hours: Hours, entries: int}>}>
+     * @return list<array{id: int, head: string, total: Hours, tasks: list<array{task: Task, place: string, path: string, hours: Hours, entries: int}>}>
      */
     public static function for(Period $p): array
     {
@@ -35,7 +35,7 @@ final class PeriodTasks
 
         /** @var array<int, Group> $heads */
         $heads = [];
-        /** @var array<int, list<array{task: Task, path: string, hours: Hours, entries: int}>> $tasks */
+        /** @var array<int, list<array{task: Task, place: string, path: string, hours: Hours, entries: int}>> $tasks */
         $tasks = [];
         /** @var array<int, Hours> $totals */
         $totals = [];
@@ -50,8 +50,9 @@ final class PeriodTasks
             $totals[$head->id] = ($totals[$head->id] ?? Hours::zero())->plus($hoursByTask[$id]);
             $tasks[$head->id][] = [
                 'task' => $task,
-                // Below its heading: the team (if any), the project and the task; the heading names the group (#417).
-                'path' => implode(' › ', [...($group->is($head) ? [] : [$group->name]), $task->project->name, $task->name]),
+                // Below its heading: the team (if any) and the project; the heading names the group (#417).
+                'place' => $place = implode(' › ', [...($group->is($head) ? [] : [$group->name]), $task->project->name]),
+                'path' => $place.' › '.$task->name,
                 'hours' => $hoursByTask[$id],
                 'entries' => $countByTask[$id],
             ];
@@ -77,8 +78,8 @@ final class PeriodTasks
     /**
      * Step by step along the path, so a team's or a project's tasks stay together.
      *
-     * @param  array{task: Task, path: string}  $a
-     * @param  array{task: Task, path: string}  $b
+     * @param  array{task: Task, place: string, path: string}  $a
+     * @param  array{task: Task, place: string, path: string}  $b
      */
     private static function byPath(array $a, array $b): int
     {

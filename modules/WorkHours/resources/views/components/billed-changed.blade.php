@@ -4,7 +4,7 @@
 @if ($billed !== null && $billed->changed($lots))
     <x-flash warn>
         @if ($totals)
-            The figures have changed since the period was billed on @dateLong($billed->bill->created_at). Billed: @hours($billed->bill->hours) h, @money($billed->bill->amount). Now: @hours($billed->liveHours) h, @money($billed->liveAmount).
+            The figures have changed since the period was billed on @dateLong($billed->bill->created_at). Billed: @hours($billed->bill->hours) h, {{ $billed->billedCharges->words() }}. Now: @hours($billed->liveHours) h, {{ $billed->liveCharges->words() }}.
         @else
             This period was billed on @dateLong($billed->bill->created_at), and its figures here have changed since, so they may differ from the invoice.
         @endif

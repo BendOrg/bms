@@ -72,7 +72,7 @@ class InviteUser
             if ($elsewhereReason === '') {
                 throw ValidationException::withMessages(['login' => $refusal]);
             }
-            if (! $inviter->exists || ! $inviter->isSystemAdmin() || $inviter->is($user)) {
+            if (! $inviter->exists || ! $inviter->actsAsSystemAdmin() || $inviter->is($user)) {
                 throw new InvalidArgumentException('Only a system admin gives someone else\'s log-in at a new address, with a reason.');
             }
             $elsewhere = true;

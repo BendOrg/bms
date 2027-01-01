@@ -87,7 +87,7 @@ class PaperSheetController extends Controller
     /** @return Collection<int, Contact> */
     private static function lineCountsFor(RegisterReader $register, Contact $user, PaperSheet $sheet, CarbonImmutable $on): Collection
     {
-        return $sheet->contact instanceof Contact ? RecordEntry::creditChoices($register, $user, $sheet->contact, $on) : collect();
+        return $sheet->contact instanceof Contact ? RecordEntry::creditChoices($register, $on) : collect();
     }
 
     /** The day the sheet was handed in. */
@@ -217,18 +217,19 @@ class PaperSheetController extends Controller
     }
 
     /** A sheet to print: blank, your own, that of someone you look after, or (for those who manage sheets) anyone's. */
-    public function print(Request $request, PeriodCalendar $calendar, RecordingWindow $window): View
+    public function print(Request $request, PeriodCalendar $calendar, RecordingWindow $window, RegisterReader $register): View
     {
         $user = $request->user();
+        $managesSheets = Gate::forUser($user)->allows('manage-paper-sheets');
+        $mine = false;
         $person = null;
         $requested = $request->query('person');
         if (is_string($requested) && $requested !== '') {
             $person = is_numeric($requested) ? Contact::current()->people()->find((int) $requested) : null;
             abort_if($person === null, 404);
-            $own = $user->id === $person->id;
             // A current carer prints the sheet of the person they look after; a leaving user only their own.
-            $carer = ! $user->isLeavingUser() && $user->isCarerOf($person);
-            abort_unless($own || $carer || Gate::forUser($user)->allows('manage-paper-sheets'), 403);
+            $mine = $user->id === $person->id || (! $user->isLeavingUser() && $user->isCarerOf($person));
+            abort_unless($mine || $managesSheets, 403);
         }
 
         // A sheet is worth printing for a period that still takes hours, and ahead for the one that comes next (#452).
@@ -241,6 +242,21 @@ class PaperSheetController extends Controller
             ? $periods->first(fn (Period $choice): bool => $choice->key() === $chosen)
             : $current;
         abort_if($period === null, 404);
+
+        // Without the right to enter sheets: your own, and the one of whoever you look after when you came from there.
+        // With it: everyone who can do hours in the period (#478). Someone who cannot gets no sheet with their name on it.
+        $people = collect([$user, $person])->filter()->unique('id')->values();
+        $notInPeriod = null;
+        if ($managesSheets) {
+            $people = RecordEntry::owingOn($register, $period->start, $period->end)->orderBy('first_name')->orderBy('last_name')->get();
+            if ($person !== null && ! $people->contains($person)) {
+                if ($mine) {
+                    $people->prepend($person);
+                } else {
+                    [$notInPeriod, $person] = [$person, null];
+                }
+            }
+        }
 
         $tasks = Task::query()->open()
             ->whereHas('project.group', Groups::onlyCurrent(...))
@@ -257,19 +273,13 @@ class PaperSheetController extends Controller
             'period' => $period,
             'periods' => $periods,
             'tasks' => $tasks,
-            // Without the right to enter sheets: your own, and the one of whoever you look after when you came from there.
-            'people' => Gate::forUser($user)->allows('manage-paper-sheets') ? $this->everyone() : collect([$user, $person])->filter()->unique('id')->values(),
+            'people' => $people,
+            'notInPeriod' => $notInPeriod,
         ]);
     }
 
     private static function enteredTotal(PaperSheet $sheet): Hours
     {
         return Hours::fromFloat((float) Entry::query()->where('paper_sheet_id', $sheet->id)->whereNull('withdrawn_at')->sum('hours'));
-    }
-
-    /** @return Collection<int, Contact> */
-    private function everyone(): Collection
-    {
-        return Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get();
     }
 }

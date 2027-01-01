@@ -2,6 +2,44 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## The job board on a phone (#479)
+
+Nothing needs doing by hand.
+
+## The printed hours sheet (#478)
+
+Nothing needs doing by hand.
+
+## Residents give hours to anyone at Bend (#477)
+
+Nothing needs doing by hand.
+
+## Hours on a job as you go (#476)
+
+Nothing needs doing by hand. Jobs claimed before the release show as completed on the day of their claim, and their tasks are closed.
+
+## Record hours beside a task, and who closes tasks (#470, #471)
+
+Nothing needs doing by hand. A group without a convenor has nobody of its own to close its tasks: the Finance Team or the Admin Team does it, or someone is made its convenor.
+
+## Period overview for every resident, and viewing BMS as an access group (#468, #469)
+
+The *GM summary* is now *Period overview*, in the Work hours menu. Residents see it once "See the period overview" is ticked for them, as the section on #466 says. System admins have a new button *View as* beside their name. Nothing else needs doing by hand.
+
+## Work hours billing, one total per payer (#467)
+
+1. On a site that already exists, a system admin ticks "See work hours billing" for the Finance Team and the Admin Team on the *Access groups* page. A new site has it from the start.
+2. Amounts in the alternative currency now show `*` instead of `$`. The old BMS did not record who pays in it, so every imported owner counts as paying dollars until somebody records it on the lot's page, next to "Work hours paid in". It counts for a period when it starts on the period's first day or earlier.
+
+## Record time takes several lines, and residents see the GM report (#466)
+
+On a site that already exists, a system admin ticks two permissions on the *Access groups* page. A new site has them from the start.
+
+1. "See the period overview" for the Residents and the Convenors. It names nobody, and needs no two-step log-in.
+2. "See every household's hours" for the Finance Team, the Bookkeepers, the Admin Team and the Auditors. Until then a lot's page shows them only their own household's hours. This used to come with "See GM reports", the old name of the permission above.
+
+Tasks can no longer be given a scope. Scopes written before the release stay, and *Task lists* still shows them.
+
 ## An entry's button says Edit (#464)
 
 Nothing needs doing by hand. Entries changed before the release keep "Corrected" as the reason they were withdrawn.

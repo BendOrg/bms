@@ -31,6 +31,7 @@ class OwnerChange extends Model
         'moved_self_out' => 'Recorded their own move-out',
         'declared_stay' => 'Recorded their own stay',
         'stay_end' => 'Changed when a stay ends',
+        'invoice_payer' => "Chose who pays the lot's bills",
         'managing_agent' => 'Changed a managing agent',
         'owner_agent' => "Changed an owner's agent",
         'added_agency' => 'Added an agency',

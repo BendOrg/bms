@@ -27,7 +27,7 @@ it('lets a resident record their own move-out', function () {
     $stay = smStay($this->me);
     $this->actingAs($this->me);
 
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee("/me/homes/{$stay->id}/move-out", false)->assertSee('Move out');
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee("/me/homes/{$stay->id}/move-out", false)->assertSee('Move out');
     $this->get("/me/homes/{$stay->id}/move-out")->assertOk();
     $this->post("/me/homes/{$stay->id}/move-out", ['moved_out' => '2027-01-19'])
         ->assertRedirect('/me')->assertSessionHas('status');
@@ -66,7 +66,7 @@ it('refuses a visit', function () {
     $this->actingAs($this->me);
     $this->get("/me/homes/{$visit->id}/move-out")->assertForbidden();
     $this->post("/me/homes/{$visit->id}/move-out", ['moved_out' => '2027-01-19'])->assertForbidden();
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()->assertDontSee("/me/homes/{$visit->id}/move-out", false);
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()->assertDontSee("/me/homes/{$visit->id}/move-out", false);
 });
 
 it('refuses a leaving user', function () {

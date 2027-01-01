@@ -16,6 +16,7 @@ use Modules\Core\CoreServiceProvider;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
+use Modules\Core\Pages\Checklist;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
 use Modules\Core\Pages\PageSlots;
@@ -32,7 +33,6 @@ use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\Register\Import\RegisterImporter;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Occupancy\OwnStays;
-use Modules\Register\Occupancy\WhoLivesWhere;
 use Modules\Register\Pages\HomeLines;
 use Modules\Register\Pages\LoginPanelComposer;
 use Modules\Register\Privacy\RegisterPersonalData;
@@ -191,7 +191,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
         // The log-in panel's facts come from a view composer, not from the view (#220).
         View::composer('register::contacts._login', LoginPanelComposer::class);
 
-        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
+        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class), $this->app->make(Checklist::class));
 
         // Someone who has not yet checked their details sees the welcome first; after Core's own web middleware.
         $this->app->make(HttpKernel::class)->appendMiddlewareToGroup('web', WelcomeFirst::class);
@@ -203,7 +203,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
         $leaving->allow('POST', 'me/confirm');
     }
 
-    /** The Register fold-out, Contacts, Where I live and My details, and the owners' changes under Admin. */
+    /** The Register fold-out, Contacts and My details, and the owners' changes under Admin. */
     private function menu(Menu $menu): void
     {
         $menu->fold('register', 'Register', 10);
@@ -219,20 +219,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
         );
         $menu->add(null,
             new MenuItem(self::KEY, 'Contacts', 'register.contacts.index', 'view-contacts', pattern: 'register.contacts.*', order: 20),
-            // For someone who does not see the whole register: the lot they live on, sit for or own, or the list of them.
-            new MenuItem(self::KEY, 'Where I live', function (Contact $user): ?string {
-                if ($user->can('view-register') || $user->isLeavingUser()) {
-                    return null;
-                }
-                $lots = app(WhoLivesWhere::class)->visibleLotIds($user);
-
-                return match (count($lots)) {
-                    0 => null,
-                    1 => route('register.lots.show', $lots[0], false),
-                    default => route('register.overview', [], false),
-                };
-            }, pattern: ['register.overview', 'register.lots.*'], order: 30),
-            new MenuItem(self::KEY, 'My details', 'register.me', pattern: ['register.me', 'register.me.*', 'core.me.*'], order: 40),
+            new MenuItem(self::KEY, 'My details', 'register.me', pattern: ['register.me', 'register.me.*', 'register.my-lots.*', 'core.me.*'], order: 40),
         );
         // Owner changes nobody has checked yet count on the Admin badge too (#99).
         $menu->add('admin', new MenuItem(self::KEY, 'Changes by owners and residents', 'register.owner-changes.index', 'edit-register', pattern: 'register.owner-changes.*', order: 50,

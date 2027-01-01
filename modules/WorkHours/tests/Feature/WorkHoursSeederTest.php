@@ -65,8 +65,8 @@ it('seeds tasks, entries, an exemption, a paper sheet and two board jobs', funct
         ->and(BoardJob::where('state', 'open')->count())->toBe(1);
 
     $claimed = BoardJob::where('state', 'done')->firstOrFail();
-    $entry = Entry::findOrFail($claimed->claim_entry_id);
-    expect($entry->task_id)->toBe($claimed->task_id)->and($entry->withdrawn_at)->toBeNull();
+    $entry = Entry::query()->where('task_id', $claimed->task_id)->sole();
+    expect($claimed->finished_on->toDateString())->toBe($entry->work_date->toDateString())->and($claimed->task->status->value)->toBe('closed');
 });
 
 it('puts no project on the committee and gives Energy Resilience one', function () {

@@ -12,6 +12,7 @@ use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\WhoLivesWhere;
 use Tests\Support\PolicyFixture;
@@ -208,7 +209,7 @@ it('records a house-sitting stay at another house, which does not open that lot'
     expect($stay->role)->toBe('house_sitter')->and($stay->contact_id)->toBe($me->id)->and($stay->household_id)->toBe($away->id)
         ->and($stay->moved_in->toDateString())->toBe(mdStayToday())->and($stay->expected_until->toDateString())->toBe($until);
     expect($stay->self_declared)->toBeTrue()->and(app(WhoLivesWhere::class)->visibleLotIds($user))->toBe([]);
-    $this->get("/register/lots/{$away->lot_id}")->assertForbidden();
+    $this->followingRedirects()->get("/register/lots/{$away->lot_id}")->assertForbidden();
     $this->get('/me')->assertSee('House-sitter')->assertSee('Staying until about')->assertSee("I've left", false);
     expect(AuditEntry::where('subject_type', Occupancy::class)->where('action', 'create')->count())->toBe(1);
 });
@@ -256,7 +257,7 @@ it("refuses ending someone else's stay or a home that is not a stay", function (
 
 it('says so when the roles owing work hours are not set, and never guesses', function () {
     [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now()]);
-    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => mdStayHousehold()->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => mdStayHousehold()->id, 'role' => 'house_sitter', 'moved_in' => '2020-01-01', 'expected_until' => '2099-01-31', 'self_declared' => true]);
 
     $this->actingAs($user)->get('/me')->assertOk()->assertSee('Work-hours roles are not set yet; ask whoever looks after the policies.')->assertDontSee('responsible for work hours');
 });
@@ -267,16 +268,53 @@ it('answers an htmx request from someone who must welcome with HX-Redirect, not 
     $this->actingAs($user)->get('/register/search', ['HX-Request' => 'true'])->assertNoContent()->assertHeader('HX-Redirect', '/me');
 });
 
-it('shows Where I live to a neighbour, linked to the one lot or to /register, and hides it with none', function () {
+it('shows every lot one lives on or owns on My details, the lived-on one first, with no menu entry of its own (#474)', function () {
     [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now()]);
-    $this->actingAs($user)->get('/')->assertDontSee('Where I live');
+    $this->actingAs($user)->get('/me')->assertOk()->assertDontSee('You live here')->assertDontSee('You own this lot');
 
-    $first = mdStayHousehold();
-    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $first->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
-    $this->get('/')->assertSee('Where I live')->assertSee("href=\"/register/lots/{$first->lot_id}\"", false);
+    $owned = [mdStayHousehold('L3', '3a'), mdStayHousehold('L12', '12a')];
+    foreach ($owned as $household) {
+        LotOwner::factory()->create(['contact_id' => $me->id, 'lot_id' => $household->lot_id, 'owned_from' => '2020-01-01']);
+    }
+    $home = mdStayHousehold('L8', '8a');
+    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $home->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    $other = mdStayHousehold('L9', '9a');
 
-    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => mdStayHousehold('L8', '8a')->id, 'role' => 'visitor', 'moved_in' => '2020-01-01']);
-    $this->get('/')->assertSee('href="/register"', false)->assertSee('Where I live');
+    $this->get('/me')->assertOk()->assertDontSee('Where I live')
+        ->assertSeeInOrder(['id="lot-'.$home->lot_id.'"', 'You live here.', 'Household 8a', 'id="lot-'.$owned[0]->lot_id.'"', 'You own this lot.', 'Household 3a', 'id="lot-'.$owned[1]->lot_id.'"', 'You own this lot.', 'Household 12a'], false)
+        ->assertDontSee('id="lot-'.$other->lot_id.'"', false);
+    // The lot page's address leads there and takes the message of a save along; another's lot stays closed.
+    $this->withSession(['status' => 'Made-up message'])->followingRedirects()->get("/register/lots/{$owned[0]->lot_id}")->assertOk()->assertSee('Made-up message')->assertSee('You own this lot.');
+    $this->followingRedirects()->get("/register/lots/{$other->lot_id}")->assertForbidden();
+    $this->get('/register')->assertRedirect('/me');
+});
+
+it('says so when one lives on a lot of one\'s own (#474)', function () {
+    [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now()]);
+    $home = mdStayHousehold('L8', '8a');
+    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $home->id, 'role' => 'owner', 'moved_in' => '2020-01-01']);
+    LotOwner::factory()->create(['contact_id' => $me->id, 'lot_id' => $home->lot_id, 'owned_from' => '2020-01-01']);
+
+    $this->actingAs($user)->get('/me')->assertOk()->assertSee('You live here and own this lot.');
+
+    // Someone who sits for a house stays there; it is not their home.
+    [$sitter, $them] = mdMyResident(person: ['details_confirmed_at' => now()]);
+    Occupancy::factory()->create(['contact_id' => $them->id, 'household_id' => $home->id, 'role' => 'house_sitter', 'moved_in' => '2020-01-01']);
+    $this->actingAs($sitter)->get('/me')->assertOk()->assertSee('You are staying here.')->assertDontSee('You live here');
+});
+
+it('does not repeat a home whose lot has its own section, and still offers to end a stay there (#474)', function () {
+    [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now()]);
+    $this->actingAs($user)->get('/me')->assertOk()->assertSee('Where you live')->assertSee('Not linked to a house yet.');
+
+    $home = Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => mdStayHousehold('L8', '8a')->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    $this->get('/me')->assertOk()->assertSee('You live here.')->assertDontSee('Where you live')->assertDontSee('Not linked to a house')
+        ->assertSee('Record a stay')->assertSee('ask whoever keeps the register')->assertDontSee("I've left", false);
+
+    // A stay the owner or an officer recorded opens that lot, so its section ends the stay.
+    $stay = Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => mdStayHousehold('L9', '9a')->id, 'role' => 'house_sitter', 'moved_in' => '2020-01-01', 'expected_until' => '2099-01-31']);
+    $this->get('/me')->assertOk()->assertDontSee('Where you live')
+        ->assertSeeInOrder(['id="lot-'.$home->household->lot_id.'"', 'id="lot-'.$stay->household->lot_id.'"', 'You are staying here.', 'Staying until about', "/me/stays/{$stay->id}/leave"], false);
 });
 
 it('refuses a stay without until-about, and offers no leaving for an other-role home with no expected end', function () {

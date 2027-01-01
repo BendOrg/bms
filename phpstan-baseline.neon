@@ -703,50 +703,14 @@ parameters:
 			path: modules/WorkHours/Access/WorkHoursAbilities.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$project\.$#'
-			identifier: property.notFound
-			count: 2
-			path: modules/WorkHours/Access/WorkHoursAbilities.php
-
-		-
 			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Entry\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
 			count: 1
 			path: modules/WorkHours/Access/WorkHoursAbilities.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Board/BoardJobs.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 2
-			path: modules/WorkHours/Board/BoardJobs.php
 
 		-
 			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\BoardJob\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Board/BoardJobs.php
-
-		-
-			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Entry\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Board/BoardJobs.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:withdraw\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: modules/WorkHours/Board/BoardJobs.php
-
-		-
-			message: '#^Property Modules\\WorkHours\\Board\\BoardJobs\:\:\$settings is never read, only written\.$#'
-			identifier: property.onlyWritten
 			count: 1
 			path: modules/WorkHours/Board/BoardJobs.php
 
@@ -773,12 +737,6 @@ parameters:
 			identifier: method.nonObject
 			count: 2
 			path: modules/WorkHours/Entries/RecordEntry.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Http/Controllers/BoardController.php
 
 		-
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
@@ -869,12 +827,6 @@ parameters:
 			identifier: argument.unresolvableType
 			count: 1
 			path: modules/WorkHours/Mail/TaskDeclined.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$hours\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Models/BoardJob.php
 
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'

@@ -108,7 +108,7 @@ it('hides a removed person from pickers but not from history', function () {
 
     $officer = Contact::factory()->inGroup('admin-team')->create();
     $this->actingAs($officer)->get('/contacts')->assertOk()->assertDontSee("Removed person {$person->id}")->assertDontSee('Zebedee');
-    $this->actingAs($officer)->get("/register/lots/{$household->lot_id}")->assertOk()->assertSee("Removed person {$person->id}")->assertDontSee('Zebedee');
+    $this->actingAs($officer)->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertOk()->assertSee("Removed person {$person->id}")->assertDontSee('Zebedee');
 });
 
 it('withdraws the care of the person, so no carer acts for them', function () {

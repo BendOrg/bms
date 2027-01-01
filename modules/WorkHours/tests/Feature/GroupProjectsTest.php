@@ -29,7 +29,7 @@ it('lists a team\'s open projects and their tasks on its page, with the buttons 
     [$team, $project] = gpScene();
     Project::factory()->create(['group_id' => $team->id, 'name' => 'Old pond', 'completed_at' => now()]);
 
-    $this->actingAs(GroupsFixture::member($team))->get("/groups/{$team->id}")->assertOk()
+    $this->actingAs(GroupsFixture::convenor($team))->get("/groups/{$team->id}")->assertOk()
         ->assertSeeInOrder(['Projects', 'Add a project', 'Reed beds', 'Add a task', 'Rename', 'Complete the project', 'Clear the inlet'])
         ->assertDontSee('Old pond')
         ->assertSee('id="project-'.$project->id.'"', false);
@@ -82,7 +82,7 @@ it('returns to the group page after adding a project, a task or completing one f
         ->assertRedirect("/groups/{$team->id}#project-".Project::query()->where('name', 'Swales')->sole()->id);
     $this->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Rake', 'back' => 'group'])
         ->assertRedirect("/groups/{$team->id}#project-{$project->id}");
-    $this->post("/work-hours/projects/{$project->id}/complete", ['back' => 'group'])
+    $this->actingAs(GroupsFixture::convenor($team))->post("/work-hours/projects/{$project->id}/complete", ['back' => 'group'])
         ->assertRedirect("/groups/{$team->id}#projects");
     // Anything else in `back` is ignored: the way back is never a free address.
     $this->post('/work-hours/projects', ['group_id' => $team->id, 'name' => 'Ponds', 'back' => 'https://example.com'])

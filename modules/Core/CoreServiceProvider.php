@@ -25,6 +25,7 @@ use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\CoreAbilities;
 use Modules\Core\Access\LeavingUserPages;
+use Modules\Core\Access\ViewingAs;
 use Modules\Core\Console\Backup;
 use Modules\Core\Console\CheckAuditTrail;
 use Modules\Core\Console\CheckConfig;
@@ -56,12 +57,14 @@ use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Modules\ModuleServiceProvider;
 use Modules\Core\Modules\ModuleStates;
+use Modules\Core\Pages\Checklist;
 use Modules\Core\Pages\Format;
 use Modules\Core\Pages\HomeComposer;
 use Modules\Core\Pages\HomeLines;
 use Modules\Core\Pages\LayoutComposer;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
+use Modules\Core\Pages\NotAllowedComposer;
 use Modules\Core\Pages\OwnPageComposer;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Pages\PersonPages;
@@ -109,6 +112,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         $this->app->singleton(AbilityRegistry::class);
         // One per request or job: it remembers each contact's abilities (#147).
         $this->app->scoped(Access::class);
+        $this->app->scoped(ViewingAs::class);
         // Scoped, as the Access it holds.
         $this->app->scoped(TwoStepRule::class);
         $this->app->singleton(PolicyRegistry::class);
@@ -120,6 +124,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         // One per request or job: it remembers the versions it has read (#172).
         $this->app->scoped(PolicySettings::class);
         $this->app->singleton(PageSlots::class);
+        $this->app->singleton(Checklist::class);
         $this->app->singleton(Menu::class);
         $this->app->singleton(StopPages::class);
         $this->app->singleton(PersonPages::class);
@@ -205,6 +210,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         Event::listen(TransactionRolledBack::class, fn () => PolicySettings::forget());
         // Each log-in starts its session's absolute count (#154).
         Event::listen(Login::class, function () {
+            $this->app->make(ViewingAs::class)->stop();
             if (request()->hasSession()) {
                 request()->session()->put(EndOldSessions::STARTED, now()->getTimestamp());
             }
@@ -214,7 +220,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         // an object rule then runs its own Gate::define, for system admins too; a tickable ability is
         // granted to a system admin, else to whoever is in a current group that has it ticked.
         Gate::before(function (?Authenticatable $user, string $ability) {
-            $definition = app(AbilityRegistry::class)->get($ability);
+            $definition = $this->app->make(AbilityRegistry::class)->get($ability);
             if ($definition === null) {
                 return null;
             }
@@ -228,10 +234,17 @@ class CoreServiceProvider extends ModuleServiceProvider
                 return false;
             }
 
+            // A system admin viewing BMS as a group has that group's ticks and nothing more (#469).
+            $viewed = $this->app->make(ViewingAs::class)->group($user);
+            if ($viewed !== null) {
+                return in_array($ability, $this->app->make(Access::class)->abilitiesOfGroup($viewed), true);
+            }
+
             return $user->isSystemAdmin() || in_array($ability, app(Access::class)->abilitiesOf($user), true);
         });
         // The layout's and the two-step partials' facts come from view composers, not from the views (#220).
         View::composer('layouts.app', LayoutComposer::class);
+        View::composer('errors::403', NotAllowedComposer::class);
         View::composer('home', HomeComposer::class);
         HomeLines::register($this->app->make(PageSlots::class));
         View::composer('core::two-step._status', TwoStepComposer::class.'@status');

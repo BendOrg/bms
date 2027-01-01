@@ -4,6 +4,7 @@ import './forms';
 import './menu';
 import './picker';
 import './print';
+import './repeat';
 import './sections';
 import './shown-when';
 import './tables';
