@@ -81,11 +81,10 @@ it('never passes on more than the organisation pays', function () {
 });
 
 it('leaves what the organisation pays alone, and nobody short', function () {
-    foreach ([true, false] as $pools) {
-        $o = swCalculator()->overview(swOrg([3 => [1, 24], 4 => [99, 1]], $pools)->build());
-        expect(array_map(fn (LotLine $l): float => $l->amount, $o->lots))->toBe([1200.0, 1200.0])
-            ->and(array_map(fn (LotLine $l): float => $l->short, $o->lots))->toBe([0.0, 0.0]);
-    }
+    $o = swCalculator()->overview(swOrg([3 => [1, 24], 4 => [99, 1]])->build());
+
+    expect(array_map(fn (LotLine $l): float => $l->amount, $o->lots))->toBe([1200.0, 1200.0])
+        ->and(array_map(fn (LotLine $l): float => $l->short, $o->lots))->toBe([0.0, 0.0]);
 });
 
 it('takes the lots in the order of their numbers, 10 after 9', function () {
@@ -118,11 +117,35 @@ it('counts the hours of someone who owes nothing as hours to spare', function ()
     }
 });
 
-it('shares nothing without the deal, and changes nothing for the other pass-on settings', function () {
+it('bills an organisation without the deal for missing hours only and passes nothing on, and changes nothing for the other pass-on settings (#451)', function () {
     $done = [3 => [1, 24], 4 => [99, 1]];
 
-    expect(swPassOn(swCalculator()->overview(swOrg($done, false)->build())))->toBe(['3' => 625.0, '4' => 1200.0])
+    expect(swPassOn(swCalculator()->overview(swOrg($done, false)->build())))->toBe(['3' => 0.0, '4' => 0.0])
         ->and(swPassOn(swCalculator(['orgPassOn' => 'received'])->overview(swOrg($done)->build())))->toBe(['3' => 1200.0, '4' => 1200.0])
         ->and(swPassOn(swCalculator(['orgPassOn' => 'none'])->overview(swOrg($done)->build())))->toBe(['3' => 0.0, '4' => 0.0])
         ->and(swPassOn(swCalculator(['billingOn' => false])->overview(swOrg($done)->build())))->toBe(['3' => 0.0, '4' => 0.0]);
+});
+
+it('bills an organisation by its own arrangement (#451)', function (string $policy, string $arrangement, array $expected) {
+    $done = [3 => [1, 24], 4 => [99, 1]];
+    $calc = swCalculator(['orgBilling' => $policy]);
+    $facts = swOrg($done, $arrangement === 'deal');
+    $o = $calc->overview(($arrangement === 'exempt' ? $facts->exempts(100, '2010-01-01') : $facts)->build());
+
+    expect(array_map(fn ($line) => [$line->amount, $line->short, $line->passOn], $o->lots))->toBe($expected)
+        ->and((float) array_sum(array_map(fn ($line) => $line->amount, $calc->shortfall($o))))->toBe((float) array_sum(array_column($expected, 0)));
+})->with([
+    'missing hours' => ['all_hours', 'missing', [[575.0, 23.0, 0.0], [575.0, 23.0, 0.0]]],
+    'the deal' => ['all_hours', 'deal', [[1200.0, 0.0, 1200.0], [1200.0, 0.0, 1200.0]]],
+    'exempt' => ['all_hours', 'exempt', [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]],
+    'exempt where the policy bills hours not worked' => ['shortfall', 'exempt', [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]],
+    'exempt where the policy bills the residents' => ['residents', 'exempt', [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]],
+]);
+
+it('says on the lot which arrangement decided the bill (#451)', function () {
+    $words = fn (FactsBuilder $f): array => array_map(fn ($n) => $n->words(), swCalculator()->overview($f->build())->lots[0]->notes);
+
+    expect($words(swOrg([3 => [1]], false)))->toBe(['the organisation has no work hours deal, so it pays for hours not worked'])
+        ->and($words(swOrg([3 => [1]], false)->exempts(100, '2010-01-01')))->toBe(['the organisation is exempt from paying for work hours'])
+        ->and($words(swOrg([3 => [1]]))[0])->toBe('the organisation pays for all hours owed (policy setting)');
 });

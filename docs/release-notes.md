@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## What an organisation pays for work hours (#451)
+
+Under `wh.org_billing = all_hours` only an organisation with the work hours deal pays for all hours. One with nothing recorded now pays for missing hours only. If an organisation should keep paying for all hours, record the deal on its contact page, under *Work hours deal*, before the next period is billed; the same pop-up can make it exempt.
+
 ## The import sets up the organisation, its deal and the policy versions (#449)
 
 Run again, the import makes the owner of the lots marked `is_chl` an organisation, records its work hours deal from the earliest period, bills it for all hours in every period, and prepares a version of the Work Contributions Policy for each rate per hour of the old BMS. The release changes nothing that is imported already. What a new import wipes is listed under "Old descriptions become finished tasks".

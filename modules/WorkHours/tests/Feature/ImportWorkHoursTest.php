@@ -523,3 +523,10 @@ it('records no deal when no owner came in as an organisation (#449)', function (
 
     expect(OrgDeal::query()->count())->toBe(0);
 });
+
+it('records no deal for an organisation whose lot is not marked is_chl (#451)', function () {
+    iwhRules();
+    [$run] = iwhWrite(['people' => fn (array $rows) => array_map(fn (array $r) => $r['id'] === '7' ? ['last_name' => null] + $r : $r, $rows)]);
+
+    expect($run->find('user', 7)->fresh()->isOrganisation())->toBeTrue()->and(OrgDeal::query()->count())->toBe(0);
+});

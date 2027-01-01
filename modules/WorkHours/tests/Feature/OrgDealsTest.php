@@ -6,6 +6,7 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\PeriodBill;
+use Modules\WorkHours\Obligations\OrgArrangement;
 use Modules\WorkHours\Obligations\OrgDeals;
 
 beforeEach(function () {
@@ -111,7 +112,7 @@ it('adds a deal, audited once, with the notes kept', function () {
     $org = odealOrg();
     $by = Contact::factory()->create();
 
-    $deal = app(OrgDeals::class)->add($by, $org, odealDay('2027-01-01'), true, 'CC 3 Dec 2026', 'Trust board agreed');
+    $deal = app(OrgDeals::class)->add($by, $org, odealDay('2027-01-01'), OrgArrangement::Deal, 'CC 3 Dec 2026', 'Trust board agreed');
 
     expect($deal->contact_id)->toBe($org->id)->and($deal->pools)->toBeTrue()->and($deal->created_by)->toBe($by->id)
         ->and($deal->decision_ref)->toBe('CC 3 Dec 2026')->and($deal->notes)->toBe('Trust board agreed')
@@ -121,14 +122,14 @@ it('adds a deal, audited once, with the notes kept', function () {
 it('refuses a deal for a person', function () {
     $person = Contact::factory()->create(['organisation_name' => null]);
 
-    $errors = odealErrors(fn () => app(OrgDeals::class)->add($person, $person, odealDay('2027-01-01'), true, 'CC', null));
+    $errors = odealErrors(fn () => app(OrgDeals::class)->add($person, $person, odealDay('2027-01-01'), OrgArrangement::Deal, 'CC', null));
 
     expect($errors['contact_id'][0])->toBe('Only an organisation can have a work hours deal.')
         ->and(OrgDeal::count())->toBe(0);
 });
 
 it('refuses an empty decision', function () {
-    $errors = odealErrors(fn () => app(OrgDeals::class)->add(Contact::factory()->create(), odealOrg(), odealDay('2027-01-01'), true, '  ', null));
+    $errors = odealErrors(fn () => app(OrgDeals::class)->add(Contact::factory()->create(), odealOrg(), odealDay('2027-01-01'), OrgArrangement::Deal, '  ', null));
 
     expect($errors)->toHaveKey('decision_ref')->and(OrgDeal::count())->toBe(0);
 });
@@ -140,12 +141,12 @@ it('refuses a start on or before the end of a billed period and accepts one afte
     $deals = app(OrgDeals::class);
 
     foreach (['2026-12-31', '2026-10-01'] as $from) {
-        $errors = odealErrors(fn () => $deals->add($by, $org, odealDay($from), true, 'CC', null));
+        $errors = odealErrors(fn () => $deals->add($by, $org, odealDay($from), OrgArrangement::Deal, 'CC', null));
         expect($errors['from_date'][0])->toContain('was marked billed on '.$bill->created_at->format('j F Y'));
     }
     expect(OrgDeal::count())->toBe(0);
 
-    $deals->add($by, $org, odealDay('2027-01-01'), true, 'CC', null);
+    $deals->add($by, $org, odealDay('2027-01-01'), OrgArrangement::Deal, 'CC', null);
     expect(OrgDeal::count())->toBe(1);
 });
 
@@ -196,4 +197,17 @@ it('refuses to withdraw a deal twice, keeping the first withdrawal', function ()
     expect($errors['reason'][0])->toBe('This change was already withdrawn.');
     $deal->refresh();
     expect($deal->withdrawn_by)->toBe($first->id)->and($deal->withdrawal_reason)->toBe('Entered by mistake');
+});
+
+it('records an exemption, which ends the deal and is ended by the next change (#451)', function () {
+    $org = odealOrg();
+    $deals = app(OrgDeals::class);
+    $by = Contact::factory()->create();
+    $deals->add($by, $org, odealDay('2027-01-01'), OrgArrangement::Deal, 'CC 1', null);
+    $deals->add($by, $org, odealDay('2027-07-01'), OrgArrangement::Exempt, 'CC 2', null);
+    $deals->add($by, $org, odealDay('2028-01-01'), OrgArrangement::MissingHours, 'CC 3', null);
+
+    $on = fn (string $day): OrgArrangement => OrgDeals::inForceOn(odealDay($day), [$org->id])[$org->id]->arrangement();
+    expect([$on('2027-06-30'), $on('2027-07-01'), $on('2028-01-01')])->toBe([OrgArrangement::Deal, OrgArrangement::Exempt, OrgArrangement::MissingHours])
+        ->and(OrgDeals::poolingOn(odealDay('2027-07-01'), [$org->id]))->toBe([]);
 });

@@ -74,13 +74,23 @@ Ruled by the owner on 1 January 2027 (#448). Under `wh.org_billing = all_hours` 
 
 For example, with 24 hours a household at $25, lot 3's households did 1 and 24 hours and lot 4's did 99 and 1. The organisation pays $1,200 for each lot. The 75 hours over fill up lot 3 (23 hours), then lot 4's other household (23 hours), so $1,200 is passed on for each lot.
 
-What the organisation pays does not change, and nobody on its lots is short. Without the deal, or under another value of `wh.org_passon`, nothing changes. Each lot's note says how many hours are its households' own and how many came from other households.
+What the organisation pays does not change, and nobody on its lots is short. Under another value of `wh.org_passon` nothing changes. Each lot's note says how many hours are its households' own and how many came from other households.
+
+### The three arrangements
+
+Ruled by the owner on 1 January 2027 (#451). Not every organisation has the deal: BENCH owns one lot, and is billed like any landlord. So a row on the contact page now records one of three arrangements, from its date on:
+
+1. Missing hours only, which is also what holds when nothing is recorded. The organisation pays for the hours its residents did not work, and nothing is passed on. Days on which nobody lives on its lot still fall on nobody, as for every organisation.
+2. The deal. The organisation pays as `wh.org_billing` says, and its households' spare hours help each other, as described above.
+3. Exempt. The organisation gets no bill for work hours, and nothing is passed on.
+
+Under `all_hours` an organisation without the deal is therefore billed for missing hours. Under `shortfall`, `residents` and `none` it is billed as the policy says, as before. An exemption holds under every value. The row keeps `pools` for the deal and has `exempt` beside it; `OrgArrangement` gives the one meaning of the two.
 
 ## Where you set it
 
 The register's contact page offers a new page slot, `register.contact`, after its Details section, handing over the `Contact` (a Core model, which every module may use); Work hours fills it for an organisation. Adding the `@pageSlot` line is the only change in Register; Work hours owns everything in it (rule 17) (builder's call).
 
-The section, "Work hours deal", shows the organisation's rows, newest first, and says in one line whether it pools today. "Add a change" is a button at the top of the section that opens a pop-up with the date, yes or no, the decision and a note (`<x-dialog ... button>`, as `CLAUDE.md` requires for a form that adds to a section). Each row has a Withdraw button, last in its row, opening its own pop-up for the reason.
+The section, "Work hours deal", shows the organisation's rows, newest first, and says in one line what it pays today. "Add a change" is a button at the top of the section that opens a pop-up with the date, what the organisation pays from then (#451), the decision and a note (`<x-dialog ... button>`, as `CLAUDE.md` requires for a form that adds to a section). Each row has a Withdraw button, last in its row, opening its own pop-up for the reason.
 
 A new ability, `manage-wh-org-deals`, adds and withdraws rows; nobody else sees the buttons. Seeing the section takes `view-wh-periods`, the ability that already shows the overview where the deal's effect appears. Both live in `WorkHoursAbilities`; the code names no access group (rule 8). The starter groups that may mark periods billed (`bill-wh-periods`: Finance Team and Bookkeepers) get `manage-wh-org-deals` too, in `WorkHoursServiceProvider`'s starter list, since the deal decides what is billed; it requires `view-wh-periods`. The Auditors read and never change, so they get `view-wh-periods` only. Production is not set up yet, so the starter list is enough and no data migration grants it (builder's call).
 

@@ -83,18 +83,19 @@ it('gives an organisation lot\'s reasons as kinds, with the sum and the pass-on 
         ->person(1)->person(2)
         ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
         ->stay(2, 10, 'tenant', '2020-01-01', null, 2)
-        ->owner(10, 7, '2010-01-01', null, true)
+        ->owner(10, 7, '2010-01-01', null, true)->pools(7, '2010-01-01')
         ->done(1, 6)->done(2, 4)->build();
 
     $notes = rsCalculator()->overview($f)->lots[0]->notes;
 
-    expect(rsKinds($notes))->toBe([NoteKind::OrganisationBilling, NoteKind::OrganisationAllHours, NoteKind::PassOn])
+    expect(rsKinds($notes))->toBe([NoteKind::OrganisationBilling, NoteKind::OrganisationAllHours, NoteKind::OrganisationSharedWork, NoteKind::PassOn])
         ->and($notes[0]->orgBilling)->toBe(OrgBilling::AllHours)
         ->and([$notes[1]->householdDays, $notes[1]->days, $notes[1]->hours?->toFloat(), $notes[1]->totalHours?->toFloat(), $notes[1]->money?->toFloat()])->toBe([[184, 184], 184, 24.0, 48.0, 25.0])
-        ->and([$notes[2]->money?->toFloat(), $notes[2]->ref])->toBe([250.0, 'BENCH'])
+        ->and([$notes[3]->money?->toFloat(), $notes[3]->ref])->toBe([250.0, 'BENCH'])
         ->and(ObligationWords::notes($notes))->toBe([
             'the organisation pays for all hours owed (policy setting)',
             '2 households, lived in for all 184 days of the period: 24 h a household for the whole period, so 48 h at $25',
+            ObligationWords::note($notes[2]),
             'pass on $250.00 to BENCH',
         ]);
 });
@@ -119,7 +120,7 @@ it('gives each shortfall line a structured reason', function () {
 
 it('gives an organisation billed for all hours a reason naming its households and the days lived in', function () {
     // Three households lived in all period; a fourth, nobody lived in, is not counted (#202).
-    $f = FactsBuilder::halfYear()->lot(10)->owner(10, 7, '2010-01-01', null, true)
+    $f = FactsBuilder::halfYear()->lot(10)->owner(10, 7, '2010-01-01', null, true)->pools(7, '2010-01-01')
         ->person(1)->person(2)->person(3)
         ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
         ->stay(2, 10, 'tenant', '2020-01-01', null, 2)

@@ -10,12 +10,13 @@ use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Database\Factories\OrgDealFactory;
+use Modules\WorkHours\Obligations\OrgArrangement;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
- * An organisation's choice, from a date, to make up a shortfall in any of its lots' households from the
- * hours other households of its lots did over (#408). The row in force on a day is the current one with the
- * latest from_date on or before it; a no switches pooling off again. Never edited, withdrawn with a reason.
+ * An organisation's arrangement for paying work hours, from a date (#408, #451): the deal (pools), exempt, or
+ * neither, which is to pay for missing hours only. The row in force on a day is the current one with the latest
+ * from_date on or before it. Never edited, withdrawn with a reason.
  */
 class OrgDeal extends Model
 {
@@ -49,11 +50,21 @@ class OrgDeal extends Model
         return $this->belongsTo(Contact::class);
     }
 
+    public function arrangement(): OrgArrangement
+    {
+        return match (true) {
+            (bool) $this->exempt => OrgArrangement::Exempt,
+            (bool) $this->pools => OrgArrangement::Deal,
+            default => OrgArrangement::MissingHours,
+        };
+    }
+
     protected function casts(): array
     {
         return [
             'from_date' => 'date',
             'pools' => 'boolean',
+            'exempt' => 'boolean',
             'withdrawn_at' => 'datetime',
         ];
     }

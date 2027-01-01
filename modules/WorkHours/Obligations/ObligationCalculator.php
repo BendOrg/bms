@@ -478,7 +478,7 @@ final class ObligationCalculator
     {
         $payer = $this->payer($f, $lot->id);
         $organisation = $payer !== null && $payer->isOrganisation;
-        $orgBilling = $organisation ? $this->rules->orgBilling : null;
+        $orgBilling = $organisation ? $this->orgBilling($f, $payer) : null;
         $notBilled = $orgBilling === OrgBilling::None;
         $perPerson = $organisation ? $orgBilling === OrgBilling::Residents : $this->rules->billTo === BillTo::Person;
         $perHousehold = ! $organisation && $this->rules->billTo === BillTo::Household;
@@ -514,7 +514,7 @@ final class ObligationCalculator
         };
 
         [$amount, $passOn, $notes] = $organisation
-            ? $this->organisationCharge($f, $lot, $orgBilling, $this->sumOwed($onLot), $this->sumDone($onLot), $billedAmount)
+            ? $this->organisationCharge($f, $lot, $payer, $orgBilling, $this->sumOwed($onLot), $this->sumDone($onLot), $billedAmount)
             : [$billedAmount, Money::zero(), []];
         $amount = $amount->plus($this->formerOwnersAmount($people));
         if (! $this->rules->billingOn) {
@@ -541,7 +541,8 @@ final class ObligationCalculator
 
         return new LotLine($lot, $kind, $mode, $mode === BillMode::Payer ? $payer?->ownerName : null, $payerPersonId, $people,
             $owed->toFloat(), $done->toFloat(), $short->toFloat(), $amount->toFloat(), $passOn->toFloat(), $passOnTo, $notes,
-            $householdPayers, $payerCurrency, $mode === BillMode::Payer ? $payerContactId : null, $householdPayerIds);
+            $householdPayers, $payerCurrency, $mode === BillMode::Payer ? $payerContactId : null, $householdPayerIds,
+            countsHouseholds: ! $organisation || in_array($orgBilling, [OrgBilling::Shortfall, OrgBilling::Residents], true));
     }
 
     /**
@@ -567,7 +568,30 @@ final class ObligationCalculator
             return false;
         }
 
-        return in_array($this->rules->orgBilling, [OrgBilling::AllHours, OrgBilling::None], true);
+        return in_array($this->orgBilling($f, $payer), [OrgBilling::AllHours, OrgBilling::None], true);
+    }
+
+    /**
+     * How this organisation's lots are billed: as the policy says, unless it is exempt. Paying for all hours is
+     * part of the deal, so an organisation without it pays for the hours not worked, like any lot owner (#451).
+     */
+    private function orgBilling(PeriodFacts $f, OwnershipFact $organisation): OrgBilling
+    {
+        return match ($this->ownArrangement($f, $organisation)) {
+            OrgArrangement::Exempt => OrgBilling::None,
+            OrgArrangement::MissingHours => OrgBilling::Shortfall,
+            default => $this->rules->orgBilling,
+        };
+    }
+
+    /** The organisation's arrangement where it decides the bill instead of the policy, or null. */
+    private function ownArrangement(PeriodFacts $f, OwnershipFact $organisation): ?OrgArrangement
+    {
+        return match (true) {
+            isset($f->exempt[$organisation->contactId]) => OrgArrangement::Exempt,
+            $this->rules->orgBilling === OrgBilling::AllHours && ! isset($f->pooling[$organisation->contactId]) => OrgArrangement::MissingHours,
+            default => null,
+        };
     }
 
     /**
@@ -829,10 +853,11 @@ final class ObligationCalculator
      *
      * @return array{Money, Money, list<Note>}
      */
-    private function organisationCharge(PeriodFacts $f, LotFact $lot, OrgBilling $orgBilling, Hours $owed, Hours $done, Money $billed): array
+    private function organisationCharge(PeriodFacts $f, LotFact $lot, OwnershipFact $organisation, OrgBilling $orgBilling, Hours $owed, Hours $done, Money $billed): array
     {
         $rate = $this->orgRate;
-        $notes = [Note::organisationBilling($orgBilling)];
+        $own = $this->ownArrangement($f, $organisation);
+        $notes = [Note::organisationBilling($orgBilling, $own)];
 
         $amount = $orgBilling === OrgBilling::None ? Money::zero() : $billed;
         $passOnHours = $done->min($owed);
@@ -843,7 +868,8 @@ final class ObligationCalculator
             $amount = $orgHours->atRate($rate);
             $passOnHours = $done->min($orgHours);
         }
-        $passOn = match ($this->rules->orgPassOn) {
+        // Without the deal nothing comes in for the hours worked, so there is nothing to pass on (#451).
+        $passOn = match ($own === null ? $this->rules->orgPassOn : OrgPassOn::None) {
             OrgPassOn::Worked => $orgBilling === OrgBilling::None ? Money::zero() : $passOnHours->atRate($rate),
             OrgPassOn::Received => $amount,
             OrgPassOn::None => Money::zero(),

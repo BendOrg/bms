@@ -310,6 +310,7 @@ function pbOrganisationLot(): void
     $tenant = Contact::factory()->create(['first_name' => 'Tom', 'last_name' => 'Tenant']);
     Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => $lived->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
     $org = Contact::factory()->organisation('Made-up Housing Co-op')->create();
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2010-01-01']);
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
 }
 

@@ -23,6 +23,7 @@ final readonly class LotLine
      * @param  ?int  $payerContactId  the contact billed when $mode is BillMode::Payer, an organisation included; otherwise null (#191)
      * @param  array<int, ?int>  $householdPayerIds  the contacts of $householdPayers, by household id (#191)
      * @param  bool  $pooled  an organisation's lot whose short is its share of the organisation's pooled shortfall (#411)
+     * @param  bool  $countsHouseholds  the lot pays for what each household is short, so a household can be missing hours or have some over (#450)
      */
     public function __construct(
         public LotFact $lot,
@@ -43,13 +44,14 @@ final readonly class LotLine
         public ?int $payerContactId = null,
         public array $householdPayerIds = [],
         public bool $pooled = false,
+        public bool $countsHouseholds = false,
     ) {
         $this->billTo = ObligationWords::billTo($mode, $payerName);
     }
 
     /**
-     * The lot's households with somebody in them, by label. An organisation pays for its households' hours by a
-     * rule of its own, so none of them is missing any or has any over. A vacant-lot owner's line is in
+     * The lot's households with somebody in them, by label. Where the lot does not pay for what each
+     * household is short (an organisation with a deal, or exempt), none is missing any or has any over. A vacant-lot owner's line is in
      * none of them: see outsideHouseholds() (#450).
      *
      * @param  array<int, string>  $labels  by household id; without them the order is that of their first person
@@ -67,8 +69,8 @@ final readonly class LotLine
         $households = [];
         foreach ($members as $id => $people) {
             $sum = fn (string $what): Hours => Hours::sum(array_map(fn (PersonLine $p): Hours => Hours::fromFloat($p->{$what}), $people));
-            $missing = $this->kind === LotKind::Organisation ? Hours::zero() : $sum('billed');
-            $over = $missing->isPositive() || $this->kind === LotKind::Organisation ? Hours::zero() : $sum('done')->minus($sum('owed'))->atLeastZero();
+            $missing = $this->countsHouseholds ? $sum('billed') : Hours::zero();
+            $over = $missing->isPositive() || ! $this->countsHouseholds ? Hours::zero() : $sum('done')->minus($sum('owed'))->atLeastZero();
             $households[] = new LotHousehold($id, $labels[$id] ?? '', $people, $sum('owed')->toFloat(), $sum('done')->toFloat(), $missing->toFloat(), $over->toFloat());
         }
         usort($households, fn (LotHousehold $a, LotHousehold $b): int => strnatcmp($a->label, $b->label));

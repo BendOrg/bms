@@ -10,6 +10,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\OrgDeal;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -169,6 +170,9 @@ function ppTwoHouseholds(bool $organisation = false): Lot
     $lot = Lot::factory()->create(['lot_no' => '11']);
     $owner = $organisation ? Contact::factory()->organisation()->create() : Contact::factory()->create();
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2010-01-01']);
+    if ($organisation) {
+        OrgDeal::factory()->create(['contact_id' => $owner->id, 'from_date' => '2026-07-01']);
+    }
     foreach (['11B' => ['Una' => 2.5, 'Vic' => 26], '11A' => ['Wim' => 0, 'Xan' => 55]] as $label => $people) {
         $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => $label]);
         foreach ($people as $name => $hours) {

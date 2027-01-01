@@ -45,6 +45,9 @@ final class FactsBuilder
     /** @var array<int, CarbonImmutable> */
     private array $pooling = [];
 
+    /** @var array<int, CarbonImmutable> */
+    private array $exempt = [];
+
     private function __construct(private readonly Period $period) {}
 
     public static function period(string $start, string $end): self
@@ -164,9 +167,17 @@ final class FactsBuilder
         return $this;
     }
 
+    /** The organisation pays nothing for work hours from that day. */
+    public function exempts(int $contactId, string $from): self
+    {
+        $this->exempt[$contactId] = self::day($from);
+
+        return $this;
+    }
+
     public function build(): PeriodFacts
     {
-        return new PeriodFacts($this->period, $this->lots, $this->people, $this->stays, $this->ownerships, $this->exemptions, $this->hoursDone, $this->pooling);
+        return new PeriodFacts($this->period, $this->lots, $this->people, $this->stays, $this->ownerships, $this->exemptions, $this->hoursDone, $this->pooling, $this->exempt);
     }
 
     private static function day(string $date): CarbonImmutable

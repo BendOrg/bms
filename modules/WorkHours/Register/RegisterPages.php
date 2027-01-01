@@ -18,6 +18,7 @@ use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Obligations\OrgArrangement;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
@@ -81,7 +82,7 @@ final class RegisterPages
                 'withdrawWhat' => $choices->mapWithKeys(fn (CurrencyChoice $choice) => [$choice->id => 'the currency choice from '.Format::date($choice->getAttribute('effective_from'))])->all(),
             ];
         });
-        // The contact page. Context: contact (Core's Contact). An organisation's deal to pool its lots' hours (#412).
+        // The contact page. Context: contact (Core's Contact). What an organisation pays for work hours, from when (#412, #451).
         $slots->add('register.contact', WorkHoursServiceProvider::KEY, 'workhours::register.org-deal', function (array $c): ?array {
             if (! $c['contact']->isOrganisation() || ! Gate::allows('view-wh-periods')) {
                 return null;
@@ -92,7 +93,7 @@ final class RegisterPages
             $today = BendDate::todayString();
             $inForce = $deals->first(fn (OrgDeal $deal) => CarbonImmutable::parse($deal->from_date)->toDateString() <= $today);
 
-            return ['organisation' => $c['contact'], 'deals' => $deals, 'inForce' => $inForce, 'mayManage' => Gate::allows('manage-wh-org-deals')];
+            return ['organisation' => $c['contact'], 'deals' => $deals, 'inForce' => $inForce, 'none' => OrgArrangement::MissingHours, 'arrangements' => OrgArrangement::cases(), 'mayManage' => Gate::allows('manage-wh-org-deals')];
         });
         // The (i) help and the "no work hours" note follow the policy setting; without one they are left out.
         $slots->add('register.lot.resident.role', WorkHoursServiceProvider::KEY, 'workhours::register.role-badge', function (array $c): ?array {

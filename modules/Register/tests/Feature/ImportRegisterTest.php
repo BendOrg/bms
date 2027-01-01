@@ -533,3 +533,24 @@ describe('the owner of lots marked is_chl (#449)', function () {
         expect($admin->fresh()->isOrganisation())->toBeFalse()->and($admin->fresh()->login)->toBe(LoginKind::SystemAdmin);
     });
 });
+
+it('brings in as an organisation whoever owns a lot, never lived on one and has no last name (#451)', function () {
+    // Finn owns lot 2, which is not marked is_chl.
+    $edit = fn (array $change): array => ['people' => fn (array $rows) => array_map(fn (array $r) => $r['id'] === '7' ? $change + $r : $r, $rows)];
+    $organisation = $edit(['first_name' => 'MADEUP', 'last_name' => null, 'is_active' => '1']);
+
+    [$run] = irgWrite($organisation);
+    $owner = $run->find('user', 7)->fresh();
+    expect($owner->organisation_name)->toBe('MADEUP')->and($owner->login)->toBe(LoginKind::None);
+});
+
+it('keeps a landlord with a last name a person (#451)', function () {
+    [$run] = irgWrite();
+
+    expect($run->find('user', 7)->fresh()->isOrganisation())->toBeFalse();
+});
+
+it('announces such an organisation in the check (#451)', function () {
+    expect(irgCheck(['people' => fn (array $rows) => array_map(fn (array $r) => $r['id'] === '7' ? ['last_name' => null] + $r : $r, $rows)])->warnings())
+        ->toContain('people.csv user 7 owns a lot, never lived on one and has no last name: imported as an organisation, with no log-in. Name the person Bend writes to on its contact page.');
+});

@@ -24,12 +24,16 @@ final class ObligationWords
             NoteKind::OwnerWhileWithoutResidents => "owner – lot without residents for {$note->days} days",
             NoteKind::OwnsLotWithNoResidents => "owner of lot {$note->ref}, which has no residents",
             NoteKind::OwnsLotWithoutResidents => "owner of lot {$note->ref}, without residents for {$note->days} days",
-            NoteKind::OrganisationBilling => match ($note->orgBilling) {
-                OrgBilling::AllHours => 'the organisation pays for all hours owed',
-                OrgBilling::Shortfall => 'the organisation pays for hours not worked',
-                OrgBilling::Residents => 'each resident is billed for their own shortfall',
-                OrgBilling::None, null => 'not billed',
-            }.' (policy setting)',
+            NoteKind::OrganisationBilling => match ($note->arrangement) {
+                OrgArrangement::Exempt => 'the organisation is exempt from paying for work hours',
+                OrgArrangement::MissingHours => 'the organisation has no work hours deal, so it pays for hours not worked',
+                default => match ($note->orgBilling) {
+                    OrgBilling::AllHours => 'the organisation pays for all hours owed',
+                    OrgBilling::Shortfall => 'the organisation pays for hours not worked',
+                    OrgBilling::Residents => 'each resident is billed for their own shortfall',
+                    OrgBilling::None, null => 'not billed',
+                }.' (policy setting)',
+            },
             NoteKind::OrganisationAllHours => $note->householdDays === []
                 ? 'no household lived in during the period, so 0 h'
                 : self::householdsLivedIn($note->householdDays, (int) $note->days).': '.Format::hours($note->hours).' h a household for the whole period, so '

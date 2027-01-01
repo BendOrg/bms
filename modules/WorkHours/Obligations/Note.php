@@ -22,6 +22,8 @@ final readonly class Note
         /** The decision behind an exemption, a lot number, or where money is passed on to. */
         public ?string $ref = null,
         public ?OrgBilling $orgBilling = null,
+        /** Why an organisation's lot is not billed as the policy says; null when it is (#451). */
+        public ?OrgArrangement $arrangement = null,
         /** Days lived in, one per household someone lived in, most first (#202). */
         public array $householdDays = [],
         public ?Hours $hours = null,
@@ -92,9 +94,10 @@ final readonly class Note
             : new self(NoteKind::OwnsLotWithNoResidents, ref: $lotNo);
     }
 
-    public static function organisationBilling(OrgBilling $orgBilling): self
+    /** @param  ?OrgArrangement  $arrangement  the organisation's own arrangement, when it decides instead of the policy (#451) */
+    public static function organisationBilling(OrgBilling $orgBilling, ?OrgArrangement $arrangement = null): self
     {
-        return new self(NoteKind::OrganisationBilling, orgBilling: $orgBilling);
+        return new self(NoteKind::OrganisationBilling, orgBilling: $orgBilling, arrangement: $arrangement);
     }
 
     /**

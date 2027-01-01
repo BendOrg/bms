@@ -132,6 +132,11 @@ class RegisterImporter implements OldBmsImporter
     {
         $organisations = $this->organisations($data, $today);
         foreach ($organisations as $userId => $lots) {
+            if ($lots === []) {
+                $report->warning("people.csv user {$userId} owns a lot, never lived on one and has no last name: imported as an organisation, with no log-in. Name the person Bend writes to on its contact page.");
+
+                continue;
+            }
             $names = implode(', ', array_map(fn (int|string $id): string => (string) ($lotNumbers[$id] ?? $id), $lots));
             $report->warning("people.csv user {$userId} owns what is marked is_chl (lot {$names}): imported as an organisation, with no log-in. Name the person Bend writes to on its contact page.");
         }
@@ -146,10 +151,11 @@ class RegisterImporter implements OldBmsImporter
 
     /**
      * The organisations of the old BMS, which kept them as people: whoever owns a lot with a household marked is_chl
-     * on the day, with a name, and never lived on a lot (#449). Someone who is a contact with a log-in already, such as
+     * on the day, with a name, and never lived on a lot (#449); and whoever owns any lot then, never lived on one and
+     * has no last name (#451). Someone who is a contact with a log-in already, such as
      * the admin, stays a person.
      *
-     * @return array<int|string, list<string>> old user id => the old ids of those lots
+     * @return array<int|string, list<string>> old user id => the old ids of their lots with a household marked is_chl
      */
     private function organisations(OldBmsData $data, string $today): array
     {
@@ -160,9 +166,11 @@ class RegisterImporter implements OldBmsImporter
             }
         }
         $possible = [];
+        $noLastName = [];
         foreach ($data->rows('people') as $row) {
             $possible[(string) $row['id']] = ! PeopleImporter::isGroupUser($row) && self::organisationName($row) !== ''
                 && ! PeopleImporter::existingPerson($row['email'] ?? null)?->hasLogin();
+            $noLastName[(string) $row['id']] = trim((string) ($row['last_name'] ?? '')) === '';
         }
         foreach ($data->rows('occupants') as $row) {
             $possible[trim((string) $row['user_id'])] = false;
@@ -171,8 +179,13 @@ class RegisterImporter implements OldBmsImporter
         $organisations = [];
         foreach ($data->rows('lot_owners') as $row) {
             $userId = trim((string) $row['user_id']);
-            if (isset($marked[(string) $row['lot_id']]) && ($possible[$userId] ?? false) && is_string($this->day($row['d_start'])) && $this->wasOn($row, $today)) {
+            if (! ($possible[$userId] ?? false) || ! is_string($this->day($row['d_start'])) || ! $this->wasOn($row, $today)) {
+                continue;
+            }
+            if (isset($marked[(string) $row['lot_id']])) {
                 $organisations[$userId][] = (string) $row['lot_id'];
+            } elseif ($noLastName[$userId]) {
+                $organisations[$userId] ??= [];
             }
         }
 

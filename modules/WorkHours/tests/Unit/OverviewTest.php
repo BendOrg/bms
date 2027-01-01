@@ -54,7 +54,7 @@ function ovOrgLot(float $doneA, float $doneB): FactsBuilder
         ->person(1)->person(2)
         ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
         ->stay(2, 10, 'tenant', '2020-01-01', null, 2)
-        ->owner(10, 7, '2010-01-01', null, true)
+        ->owner(10, 7, '2010-01-01', null, true)->pools(7, '2010-01-01')
         ->done(1, $doneA)->done(2, $doneB);
 }
 

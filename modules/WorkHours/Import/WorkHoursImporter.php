@@ -21,6 +21,7 @@ use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
+use Modules\WorkHours\Obligations\OrgArrangement;
 use Modules\WorkHours\Obligations\OrgDeals;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
@@ -170,8 +171,8 @@ class WorkHoursImporter implements OldBmsImporter
     }
 
     /**
-     * Each organisation the register's importer made shares its households' hours, and has since the old BMS began:
-     * its deal starts with the new period that holds the earliest old one (#449).
+     * The organisation that owns the lots with households marked is_chl shares its households' hours, and has since the
+     * old BMS began; another organisation has no such deal (#451). Its deal starts with the new period that holds the earliest old one (#449).
      *
      * @param  array<string, array{start:string,end:string,closed:bool,monthly:?string}>  $old
      */
@@ -180,16 +181,20 @@ class WorkHoursImporter implements OldBmsImporter
         if ($old === []) {
             return;
         }
+        $marked = [];
+        foreach ($data->rows('households') as $row) {
+            $marked[(string) $row['lot_id']] = $row['is_chl'] === '1' || ($marked[(string) $row['lot_id']] ?? false);
+        }
         $organisations = [];
         foreach ($data->rows('lot_owners') as $row) {
             $contact = $run->find('user', (int) $row['user_id']);
-            if ($contact instanceof Contact && $contact->isOrganisation()) {
+            if (($marked[(string) $row['lot_id']] ?? false) && $contact instanceof Contact && $contact->isOrganisation()) {
                 $organisations[$contact->id] = $contact;
             }
         }
         $from = $this->calendar->containing(min(array_column($old, 'start')))->start;
         foreach ($organisations as $organisation) {
-            $this->deals->add($run->by, $organisation, $from, true, self::DEAL_DECISION, null);
+            $this->deals->add($run->by, $organisation, $from, OrgArrangement::Deal, self::DEAL_DECISION, null);
             $report->made('work hours deals', 1);
         }
     }
