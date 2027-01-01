@@ -103,7 +103,7 @@ class RecordController extends Controller
             'projects' => $projects,
             'person' => $person,
             'lines' => self::lines($register, $user, $today),
-            'blankLine' => self::peopleOn($register, $user, $today, null, null),
+            'blankLine' => self::peopleOn($user, RecordEntry::creditChoices($register, $user, $user, $today), null, null),
             'maxLines' => config()->integer('workhours.lines_per_save'),
             'totals' => $totals->for($user, $today),
             'entries' => $entries,
@@ -139,7 +139,7 @@ class RecordController extends Controller
         $line = is_int($number) && is_array($lines[$number]) ? $lines[$number] : [];
         $on = BendDate::dayOr($line['work_date'] ?? null, CarbonImmutable::now()->startOfDay());
 
-        return view('workhours::record._people', ['n' => $number ?? 0] + self::peopleOn($register, $user, $on, $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null));
+        return view('workhours::record._people', ['n' => $number ?? 0] + self::peopleOn($user, RecordEntry::creditChoices($register, $user, $user, $on), $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null));
     }
 
     /**
@@ -150,21 +150,30 @@ class RecordController extends Controller
     private static function lines(RegisterReader $register, Contact $user, CarbonImmutable $today): array
     {
         $sent = array_filter((array) old('lines', []), fn (mixed $line, int|string $number): bool => is_int($number) && is_array($line), ARRAY_FILTER_USE_BOTH);
-        $lines = array_map(fn (array $line): array => self::peopleOn($register, $user, BendDate::dayOr($line['work_date'] ?? null, $today), $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null), $sent);
+        // The page never sends more than this; a request that does is refused, and only the first lines come back.
+        $sent = array_slice($sent, 0, config()->integer('workhours.lines_per_save'), true);
+        // Lines on the same day share one list, so each day is read once.
+        $choices = [];
+        $lines = array_map(function (array $line) use ($register, $user, $today, &$choices): array {
+            $on = BendDate::dayOr($line['work_date'] ?? null, $today);
+            $choices[$on->toDateString()] ??= RecordEntry::creditChoices($register, $user, $user, $on);
 
-        return $lines !== [] ? $lines : [self::peopleOn($register, $user, $today, null, null)];
+            return self::peopleOn($user, $choices[$on->toDateString()], $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null);
+        }, $sent);
+
+        return $lines !== [] ? $lines : [self::peopleOn($user, RecordEntry::creditChoices($register, $user, $user, $today), null, null)];
     }
 
     /**
      * The pickers' lists and choices for the day: the workers (for someone who records for others) and whom the
      * hours may count for, both only people who lived at Bend or owned a lot there that day (#417).
      *
+     * @param  Collection<int, Contact>  $countsFor  RecordEntry::creditChoices() for the line's day
      * @return array{forOthers: bool, workers: Collection<int, Contact>, countsFor: Collection<int, Contact>, chosenWorker: string, chosen: string}
      */
-    private static function peopleOn(RegisterReader $register, Contact $user, CarbonImmutable $on, mixed $worker, mixed $credit): array
+    private static function peopleOn(Contact $user, Collection $countsFor, mixed $worker, mixed $credit): array
     {
         $forOthers = Gate::forUser($user)->allows('record-for-others');
-        $countsFor = RecordEntry::creditChoices($register, $user, $user, $on);
 
         return [
             'forOthers' => $forOthers,

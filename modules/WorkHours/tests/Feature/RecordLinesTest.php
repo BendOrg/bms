@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
@@ -186,4 +187,23 @@ it('shows a task on two lines: where it belongs, then the task with its note', f
         $html = (string) $this->actingAs($me)->get($page)->assertOk()->getContent();
         expect($html)->toMatch('/<span class="block[^"]*">Made-up Orchard › Made-up beds<\/span>\s*<span class="block[^"]*">\s*<span class="font-semibold">Made-up weeding<\/span>\s*<span>· Made-up north side<\/span>/');
     }
+});
+
+it('brings back no more lines than one save takes, and reads the people of a day once', function () {
+    $this->actingAs(mlnPerson('Mia'));
+    $send = function (int $lines): array {
+        $sent = RecordForm::lines(['task_id' => ''], array_fill(0, $lines, ['work_date' => '2027-01-15', 'hours' => '1']));
+        $this->from('/work-hours/record')->post('/work-hours/record', $sent)->assertRedirect('/work-hours/record');
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $html = (string) $this->get('/work-hours/record')->assertOk()->getContent();
+
+        // One more than the lines: the template the page copies.
+        return [substr_count($html, 'data-repeat-line=') - 1, count(DB::getQueryLog())];
+    };
+    $send(1); // the first visit also reads the settings
+    [$two, $queriesForTwo] = $send(2);
+    [$many, $queriesForMany] = $send(60);
+
+    expect($two)->toBe(2)->and($many)->toBe(31)->and($queriesForMany)->toBe($queriesForTwo);
 });
