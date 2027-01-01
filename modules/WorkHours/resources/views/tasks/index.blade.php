@@ -76,12 +76,6 @@
                                         </form>
                                     </x-dialog>
                                 @endif
-                                @if ($part['manages'])
-                                    <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}">
-                                        @csrf
-                                        <x-button variant="secondary" size="sm">Complete the project</x-button>
-                                    </form>
-                                @endif
                             </div>
                         </div>
                         @if ($project->tasks->isEmpty())

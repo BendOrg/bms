@@ -258,6 +258,16 @@ it('gives the Auditor 403 on every POST, even as a convenor', function () {
     expect(Task::query()->count())->toBe(1)->and(Project::query()->count())->toBe(1);
 });
 
+it('offers a convenor no button to complete a project here: nothing brings one back (#443)', function () {
+    $group = Group::factory()->create();
+    $convenor = GroupsFixture::convenor($group);
+    Project::factory()->create(['group_id' => $group->id, 'name' => 'Reed beds']);
+
+    $this->actingAs($convenor)->get('/work-hours/tasks')->assertOk()
+        ->assertSee('Reed beds')->assertSee('Add a task')
+        ->assertDontSee('Complete the project');
+});
+
 it('lets a convenor add and complete a project; a completed project\'s tasks leave the page', function () {
     $group = Group::factory()->create(['name' => 'Made-up gardeners']);
     $convenor = tlConvenor($group);
