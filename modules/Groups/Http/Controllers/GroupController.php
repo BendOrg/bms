@@ -5,6 +5,7 @@ namespace Modules\Groups\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
@@ -34,7 +35,7 @@ class GroupController extends Controller
         $focusGroups = $current->where('kind', 'focus_group')->sortBy('name')->values();
 
         // The tree in reading order, one card each: the committee with its own teams, then each focus group with its teams (#417).
-        $holders = GroupRole::currentOn(BendDate::today())->whereIn('role', [Role::Convenor->value, Role::Representative->value])->with(['contact', 'representsGroup.parent', 'representsContact'])->orderBy('id')->get()->groupBy('group_id');
+        $holders = $this->holders();
         $cards = [];
         if ($committee !== null) {
             foreach ([$committee, ...$focusGroups] as $head) {
@@ -53,18 +54,43 @@ class GroupController extends Controller
             'others' => $others,
             'committee' => $committee,
             'teamParents' => collect([$committee])->filter()->concat($focusGroups),
-            // Roles held today, the last day included, as the gates read them; a role with a last day still shows.
             'holders' => $holders,
-            'counts' => Gate::allows('view-group-members')
-                ? GroupMembership::currentOn(BendDate::today())->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id')
-                : null,
+            'counts' => $this->counts(),
             'canManage' => Gate::allows('manage-groups'),
-            // Joining moved here from My details (#417): the same buttons, for the user only. A leaving user and
-            // the read-only auditor ask for nothing.
-            'join' => $user !== null && Gate::allows('edit-my-details') && ! $user->isLeavingUser() && $user->withdrawn_at === null
-                ? ['memberOf' => GroupMemberships::groupIds($user), 'waiting' => GroupMemberships::waiting($user)]
-                : null,
+            'join' => $this->join($user),
         ]);
+    }
+
+    /**
+     * Roles held today, the last day included, as the gates read them, by group.
+     *
+     * @return Collection<int, Collection<int, GroupRole>>
+     */
+    private function holders(): Collection
+    {
+        return GroupRole::currentOn(BendDate::today())->whereIn('role', [Role::Convenor->value, Role::Representative->value])
+            ->with(['contact', 'representsGroup.parent', 'representsContact'])->orderBy('id')->get()->toBase()->groupBy('group_id');
+    }
+
+    /** @return Collection<int, int>|null how many members each group has, for someone who may see them */
+    private function counts(): ?Collection
+    {
+        return Gate::allows('view-group-members')
+            ? GroupMembership::currentOn(BendDate::today())->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id')
+            : null;
+    }
+
+    /**
+     * Joining moved here from My details (#417): the same buttons, for the user only. A leaving user and the
+     * read-only auditor ask for nothing.
+     *
+     * @return array{memberOf: list<int>, waiting: array<int, int>}|null
+     */
+    private function join(?Contact $user): ?array
+    {
+        return $user !== null && Gate::allows('edit-my-details') && ! $user->isLeavingUser() && $user->withdrawn_at === null
+            ? ['memberOf' => GroupMemberships::groupIds($user), 'waiting' => GroupMemberships::waiting($user)]
+            : null;
     }
 
     public function store(GroupRequest $request, GroupTree $tree): RedirectResponse
@@ -78,6 +104,8 @@ class GroupController extends Controller
     public function show(Request $request, Groups $groups, int $communityGroup): View
     {
         $group = Group::current()->with('parent')->findOrFail($communityGroup);
+        $children = $group->children()->orderBy('name')->get();
+        $teams = $children->where('kind', 'team')->values();
         $today = BendDate::today();
         $held = GroupRole::currentOn($today)->where('group_id', $group->id)->with(['contact', 'representsGroup.parent', 'representsContact'])->orderBy('id')->get();
         $canSeeMembers = Gate::allows('see-members-of', $group);
@@ -107,7 +135,12 @@ class GroupController extends Controller
             'canManageRoles' => $canManageRoles,
             'canManageGroups' => Gate::allows('manage-groups'),
             'roleChoices' => collect(Role::cases())->filter(fn (Role $role) => $role->fitsOn($group))->values(),
-            'children' => $group->children()->orderBy('name')->get(),
+            'children' => $children,
+            // The teams as the groups list shows them; a team has none of its own.
+            'teams' => $teams,
+            'holders' => $teams->isEmpty() ? collect() : $this->holders(),
+            'counts' => $teams->isEmpty() ? null : $this->counts(),
+            'join' => $teams->isEmpty() ? null : $this->join($request->user()),
             'newParents' => $group->kind === 'team'
                 ? Group::current()->where(fn ($q) => $q->where('kind', 'committee')->orWhere('kind', 'focus_group'))->whereKeyNot($group->parent_id)->orderBy('kind')->orderBy('name')->get()
                 : collect(),

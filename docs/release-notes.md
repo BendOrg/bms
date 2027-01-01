@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## A focus group's page lists its teams (#457)
+
+Nothing needs doing by hand.
+
 ## A representative also joins the group they speak for (#456)
 
 This happens when the role is given from now on. Representatives recorded before the release are not added: add them on the group's page, with *Add a member*.
