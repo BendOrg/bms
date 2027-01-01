@@ -9,14 +9,14 @@ use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\Period;
 
 /**
- * Every task a period's hours were done on and count for, approved or not, under the committee or focus group it belongs to (a team's parent).
+ * Every task a period's hours were done on and count for, under the committee or focus group it belongs to (a team's parent).
  * Staff read it to find an entry and move it; it names nobody.
  */
 final class PeriodTasks
 {
     /**
      * The heads (a team's parent group, else the group itself) with their tasks: heads most hours first (tree
-     * order between equals), tasks in a head most hours first, then by name.
+     * order between equals), tasks in a head by team, project and name, alphabetically, whatever the case.
      *
      * @return list<array{id: int, head: string, total: Hours, tasks: list<array{task: Task, path: string, hours: Hours, entries: int}>}>
      */
@@ -67,11 +67,31 @@ final class PeriodTasks
         $rows = [];
         foreach ($ids as $id) {
             $list = $tasks[$id];
-            usort($list, fn (array $a, array $b): int => [$b['hours']->hundredths, $a['task']->name, $a['task']->id] <=> [$a['hours']->hundredths, $b['task']->name, $b['task']->id]);
+            usort($list, self::byPath(...));
             $rows[] = ['id' => $id, 'head' => $heads[$id]->label(), 'total' => $totals[$id], 'tasks' => $list];
         }
 
         return $rows;
+    }
+
+    /**
+     * Step by step along the path, so a team's or a project's tasks stay together.
+     *
+     * @param  array{task: Task, path: string}  $a
+     * @param  array{task: Task, path: string}  $b
+     */
+    private static function byPath(array $a, array $b): int
+    {
+        $one = explode(' › ', $a['path']);
+        $other = explode(' › ', $b['path']);
+        foreach ($one as $i => $step) {
+            $order = strnatcasecmp($step, $other[$i] ?? '');
+            if ($order !== 0) {
+                return $order;
+            }
+        }
+
+        return [count($one), $a['task']->id] <=> [count($other), $b['task']->id];
     }
 
     /** The group a task is listed under: a team's focus group (or the committee), else the group itself. */
