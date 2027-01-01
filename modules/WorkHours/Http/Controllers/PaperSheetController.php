@@ -27,6 +27,7 @@ use Modules\WorkHours\Http\Requests\PaperLineRequest;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Tasks\ProjectLists;
@@ -218,7 +219,7 @@ class PaperSheetController extends Controller
     }
 
     /** A sheet to print: blank, your own, that of someone you look after, or (for those who manage sheets) anyone's. */
-    public function print(Request $request, PeriodCalendar $calendar): View
+    public function print(Request $request, PeriodCalendar $calendar, RecordingWindow $window): View
     {
         $user = $request->user();
         $person = null;
@@ -232,6 +233,17 @@ class PaperSheetController extends Controller
             abort_unless($own || $carer || Gate::forUser($user)->allows('manage-paper-sheets'), 403);
         }
 
+        // A sheet is worth printing for a period that still takes hours, and ahead for the one that comes next (#452).
+        $today = CarbonImmutable::now()->startOfDay();
+        $current = $calendar->containing($today);
+        $periods = collect([$calendar->next($current), $current, $calendar->containing($window->earliest($today))])
+            ->unique(fn (Period $choice): string => $choice->key())->values();
+        $chosen = $request->query('period');
+        $period = is_string($chosen) && $chosen !== ''
+            ? $periods->first(fn (Period $choice): bool => $choice->key() === $chosen)
+            : $current;
+        abort_if($period === null, 404);
+
         $tasks = Task::query()->open()
             ->whereHas('project.group', Groups::onlyCurrent(...))
             ->with('project.group.parent')
@@ -244,10 +256,11 @@ class PaperSheetController extends Controller
 
         return view('workhours::paper.print', [
             'person' => $person,
-            'period' => $calendar->containing(CarbonImmutable::now()->startOfDay()),
+            'period' => $period,
+            'periods' => $periods,
             'tasks' => $tasks,
-            'people' => Gate::forUser($user)->allows('manage-paper-sheets') ? $this->everyone() : collect(),
-            'mine' => $user,
+            // Without the right to enter sheets: your own, and the one of whoever you look after when you came from there.
+            'people' => Gate::forUser($user)->allows('manage-paper-sheets') ? $this->everyone() : collect([$user, $person])->filter()->unique('id')->values(),
         ]);
     }
 

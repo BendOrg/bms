@@ -312,6 +312,38 @@ it('prints a sheet with the person, the period, 14 lines and the open task codes
     $this->actingAs(psStaff('admin-team'))->get('/work-hours/paper/print?person='.$other->id)->assertOk()->assertSee($other->name);
 });
 
+it('prints a sheet for the period chosen: the next one, this one, or the last one while it takes hours (#452)', function () {
+    [$neighbour, $person] = psNeighbour();
+    $options = function (string $query = '') use ($neighbour, $person): array {
+        $html = $this->actingAs($neighbour)->get('/work-hours/paper/print?person='.$person->id.$query)->assertOk()->getContent();
+        preg_match('/<p>Period: <b>([^<]+)<\/b>/', $html, $sheet);
+        preg_match_all('/<option value="(\d{4}-\d\d-\d\d)"/', $html, $keys);
+
+        return [$sheet[1], $keys[1]];
+    };
+
+    WorkHoursRulesFixture::save(['wh.cutoff_days' => '30']);
+    expect($options())->toBe(['Jan 2027 – Jun 2027', ['2027-07-01', '2027-01-01', '2026-07-01']])
+        ->and($options('&period=2026-07-01')[0])->toBe('Jul 2026 – Dec 2026')
+        ->and($options('&period=2027-07-01')[0])->toBe('Jul 2027 – Dec 2027');
+
+    // Past its cut-off the last period takes no more hours, so there is no sheet for it.
+    $this->travelTo(CarbonImmutable::parse('2027-02-20 10:00'));
+    expect($options()[1])->toBe(['2027-07-01', '2027-01-01']);
+    foreach (['2026-07-01', '2027-01-02', 'soon'] as $period) {
+        $this->actingAs($neighbour)->get('/work-hours/paper/print?period='.$period)->assertNotFound();
+    }
+});
+
+it('offers a resident their own sheet or a blank one, and nobody else\'s (#452)', function () {
+    [$neighbour, $person] = psNeighbour();
+    [, $other] = psNeighbour();
+
+    $this->actingAs($neighbour)->get('/work-hours/paper/print')->assertOk()
+        ->assertSee('<option value="'.$person->id.'"', false)
+        ->assertDontSee('<option value="'.$other->id.'"', false);
+});
+
 it('withdraws a wrongly logged sheet with a reason, keeps it listed struck through, and takes no lines on it', function () {
     [, $person] = psNeighbour();
     $bookkeeper = psStaff('bookkeepers');
