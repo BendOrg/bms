@@ -128,6 +128,8 @@ it('shows the card of the work hours with nothing to do when only the hours fill
     Mail::fake();
     WorkHoursRulesFixture::save();
     $resident = Contact::factory()->inGroup('residents')->create(['first_name' => 'Zebedee', 'details_confirmed_at' => now()]);
+    // In a group, or the checklist would ask them to join one (#475).
+    GroupsFixture::member(GroupsFixture::focusGroup('Land'), $resident);
 
     $this->actingAs($resident)->get('/')->assertOk()
         ->assertSeeHtml('>Your work hours</h2>')

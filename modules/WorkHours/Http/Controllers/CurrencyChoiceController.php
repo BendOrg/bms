@@ -13,6 +13,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\CurrencyChoice;
+use Modules\WorkHours\Obligations\OwnCurrency;
 
 /**
  * The currency a lot owner pays their work-hour bill in, recorded on the lot page (#72 follow-up). Dated like a
@@ -71,6 +72,20 @@ class CurrencyChoiceController extends Controller
 
         return redirect()->route('register.lots.show', $owner->lotId)
             ->with('status', "{$person} pays work hours in {$name} from {$choice->effective_from->format('j M Y')}.");
+    }
+
+    /** The owner's own choice, with no date to give (#475). */
+    public function choose(Request $request, OwnCurrency $own, int $owner): RedirectResponse
+    {
+        Gate::authorize('manage-own-tenancies');
+        $message = 'Choose the currency.';
+        $data = $request->validate(['currency' => ['required', Rule::in(CurrencyChoice::CURRENCIES)]], ['currency.required' => $message, 'currency.in' => $message]);
+        $person = $request->user();
+        abort_unless($person instanceof Contact, 403);
+        $ownership = $own->choose($person, $owner, $data['currency']);
+
+        return redirect(route('register.lots.show', $ownership->lotId, false).'#owner-'.$ownership->id)
+            ->with('status', 'Saved. You pay work hours in '.CurrencyChoice::label($data['currency'], CurrencyChoice::alternativeName()).'.');
     }
 
     public function withdraw(Request $request, int $choice): RedirectResponse

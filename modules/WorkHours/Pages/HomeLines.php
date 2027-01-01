@@ -5,12 +5,19 @@ namespace Modules\WorkHours\Pages;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Checklist;
+use Modules\Core\Pages\ChecklistItem;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Support\BendDate;
+use Modules\Register\Api\OwnershipRecord;
+use Modules\Register\Api\RegisterReader;
+use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Obligations\MyHoursFigures;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\Owed;
+use Modules\WorkHours\Obligations\OwnCurrency;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Reports\HouseholdFigures;
@@ -26,10 +33,31 @@ final class HomeLines
     public function __construct(
         private readonly PeriodCalendar $calendar,
         private readonly MyHoursFigures $figures,
+        private readonly RegisterReader $register,
+        private readonly OwnCurrency $currency,
     ) {}
 
-    public function register(PageSlots $slots): void
+    public function register(PageSlots $slots, Checklist $checklist): void
     {
+        // How the owner who receives a lot's invoices pays its work hours, until they have chosen (#475).
+        $checklist->add(WorkHoursServiceProvider::KEY, function (Contact $person): array {
+            $alternative = CurrencyChoice::alternativeName();
+            $today = BendDate::today();
+            $paying = array_filter($this->register->ownershipsBetween($today, $today, null, $person->id),
+                fn (OwnershipRecord $owner): bool => $this->currency->mayChoose($person, $owner));
+            if ($alternative === null || $paying === []) {
+                return [];
+            }
+            $chosen = CurrencyChoice::current()->whereIn('lot_owner_id', array_map(fn (OwnershipRecord $owner): int => $owner->id, $paying))->pluck('lot_owner_id')->all();
+            $lots = array_column($this->register->lots(), 'lotNo', 'id');
+
+            return array_values(array_map(fn (OwnershipRecord $owner): ChecklistItem => new ChecklistItem(
+                "Lot {$lots[$owner->lotId]}: choose dollars or {$alternative} for work hours",
+                route('register.lots.show', $owner->lotId, false).'#owner-'.$owner->id,
+                in_array($owner->id, $chosen, true),
+            ), $paying));
+        }, 20);
+
         // Before the register's My details (90). A leaving user records nothing, as on My hours.
         $slots->add('home.actions', WorkHoursServiceProvider::KEY, 'workhours::home.actions', function (array $context): ?array {
             $viewer = $context['viewer'];

@@ -10,6 +10,7 @@ use Modules\Core\Access\StarterGroups;
 use Modules\Core\Console\NightlyJobs;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
+use Modules\Core\Pages\Checklist;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
 use Modules\Core\Pages\PageSlots;
@@ -26,6 +27,7 @@ use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Groups\GroupPages;
 use Modules\WorkHours\Import\WorkHoursImporter;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
+use Modules\WorkHours\Obligations\OwnCurrency;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\RequestMemo;
 use Modules\WorkHours\Pages\HomeLines;
@@ -150,11 +152,11 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
     protected function bootModule(): void
     {
         // Work hours' parts of the register's pages, its check before a move-in, and before a group is withdrawn.
-        RegisterPages::register($this->app->make(PageSlots::class), $this->app->make(MoveInChecks::class), $this->app->make(GroupWithdrawalChecks::class));
+        RegisterPages::register($this->app->make(PageSlots::class), $this->app->make(MoveInChecks::class), $this->app->make(GroupWithdrawalChecks::class), $this->app->make(OwnCurrency::class));
         // A group's open projects on the group's own page (#417).
         GroupPages::register($this->app->make(PageSlots::class));
         // Its tiles, the viewer's hours and the jobs waiting for their roles on the home page (#396).
-        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
+        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class), $this->app->make(Checklist::class));
         // What a task row may offer is worked out here, not in the view (#220).
         View::composer('workhours::tasks._row', TaskRowComposer::class);
 

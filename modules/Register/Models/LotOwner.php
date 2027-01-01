@@ -71,6 +71,7 @@ class LotOwner extends Model
                 // A separate instance, so the withdrawal's own save does not hide this change from the trail.
                 $previous = self::findOrFail($owner->id);
                 $previous->receives_invoice = false;
+                $previous->invoice_chosen_at = null;
                 $previous->save();
 
                 self::moveInvoiceTickTo($next);
@@ -142,18 +143,25 @@ class LotOwner extends Model
         return BendDate::todayString();
     }
 
-    /** Invoices for the lot go to this owner: the tick is cleared on the lot's other current owners, each change audited. */
-    public static function moveInvoiceTickTo(self $owner): void
+    /**
+     * Invoices for the lot go to this owner: the tick is cleared on the lot's other current owners, each change audited.
+     * $chosen says a person chose them, or confirmed the owner BMS had ticked by itself (#475).
+     */
+    public static function moveInvoiceTickTo(self $owner, bool $chosen = false): void
     {
-        DB::transaction(function () use ($owner) {
+        DB::transaction(function () use ($owner, $chosen) {
             $others = self::currentOwnersOf($owner->lot_id)->where('id', '!=', $owner->id)
                 ->where('receives_invoice', true)->lockForUpdate()->get();
             foreach ($others as $other) {
                 $other->receives_invoice = false;
+                $other->invoice_chosen_at = null;
                 $other->save();
             }
-            if (! $owner->receives_invoice) {
-                $owner->receives_invoice = true;
+            $owner->receives_invoice = true;
+            if ($chosen && $owner->invoice_chosen_at === null) {
+                $owner->invoice_chosen_at = now();
+            }
+            if ($owner->isDirty()) {
                 $owner->save();
             }
         });
@@ -175,6 +183,7 @@ class LotOwner extends Model
             'owned_from' => 'date',
             'owned_to' => 'date',
             'receives_invoice' => 'boolean',
+            'invoice_chosen_at' => 'datetime',
             'withdrawn_at' => 'datetime',
         ];
     }

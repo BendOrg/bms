@@ -1,10 +1,13 @@
 <?php
 
+use Modules\Core\Access\LoginKind;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\OwnerChange;
 
 function riInvoiceEditor(string $level = 'admin-team'): Contact
 {
@@ -58,6 +61,8 @@ it('is a no-op that keeps the tick when the owner already has it', function () {
     $lot = Lot::factory()->create();
     $first = riOwnerOf($lot);
     riOwnerOf($lot, '2021-01-01', 'Alex');
+    // The first press confirms the owner BMS had ticked by itself (#475); pressing again changes nothing.
+    $this->post("/register/lots/{$lot->id}/owners/{$first->id}/receives-invoice")->assertRedirect();
     $before = AuditEntry::count();
 
     $this->post("/register/lots/{$lot->id}/owners/{$first->id}/receives-invoice")->assertRedirect();
@@ -242,4 +247,41 @@ it('leaves the seller the tick when a buyer entered ahead is withdrawn (#182)', 
     $this->post("/register/lot-owners/{$buyer->id}/withdraw", ['reason' => 'Sale fell through'])->assertSessionHasNoErrors();
 
     expect(riTickedOn($lot))->toBe([$seller->id]);
+});
+
+it('lets any owner of the lot choose or confirm who pays, listed for the officers, with no approval (#475)', function () {
+    $lot = Lot::factory()->create(['lot_no' => 'L5']);
+    $first = riOwnerOf($lot);
+    $second = riOwnerOf($lot, '2021-01-01', 'Alex');
+    $second->contact->forceFill(['login' => LoginKind::User])->save();
+    $second->contact->accessGroups()->sync(AccessGroup::where('key', 'residents')->pluck('id'));
+    $this->actingAs($second->contact->fresh());
+    $url = "/my-lots/{$lot->id}/lot-owners";
+
+    // BMS ticked the first owner by itself: confirming says so, once.
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertSee("Yes, that's right")->assertSee('Send the invoices here');
+    $this->post("{$url}/{$first->id}/receives-invoice")->assertSessionHas('status', 'Lot L5: the bills go to Made-up Owner.');
+    $this->post("{$url}/{$first->id}/receives-invoice");
+    expect($first->fresh()->invoice_chosen_at)->not->toBeNull()->and(OwnerChange::where('kind', 'invoice_payer')->count())->toBe(1);
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee("Yes, that's right");
+
+    $this->post("{$url}/{$second->id}/receives-invoice")->assertSessionHasNoErrors();
+    expect(riTickedOn($lot))->toBe([$second->id])->and($first->fresh()->invoice_chosen_at)->toBeNull()->and($second->fresh()->invoice_chosen_at)->not->toBeNull();
+
+    // The chosen payer leaves: the tick passes on by itself, so the question is open again.
+    $gone = $second->fresh();
+    $gone->owned_to = LotOwner::today();
+    $gone->save();
+    expect(riTickedOn($lot))->toBe([$first->id])->and($first->fresh()->invoice_chosen_at)->toBeNull();
+});
+
+it('does not let a tenant, or the owner of another lot, choose who pays (#475)', function () {
+    $lot = Lot::factory()->create();
+    $owner = riOwnerOf($lot);
+    $other = riOwnerOf(Lot::factory()->create());
+    $resident = Contact::factory()->inGroup('residents')->create();
+
+    $this->actingAs($resident)->post("/my-lots/{$lot->id}/lot-owners/{$owner->id}/receives-invoice")->assertForbidden();
+    $mine = LotOwner::factory()->create(['contact_id' => $resident->id, 'lot_id' => Lot::factory()->create()->id, 'owned_from' => '2020-01-01']);
+    $this->post("/my-lots/{$mine->lot_id}/lot-owners/{$other->id}/receives-invoice")->assertNotFound();
 });

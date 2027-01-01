@@ -19,6 +19,7 @@ use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Obligations\OrgArrangement;
+use Modules\WorkHours\Obligations\OwnCurrency;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
@@ -27,7 +28,7 @@ use Modules\WorkHours\WorkHoursServiceProvider;
  */
 final class RegisterPages
 {
-    public static function register(PageSlots $slots, MoveInChecks $checks, GroupWithdrawalChecks $groupChecks): void
+    public static function register(PageSlots $slots, MoveInChecks $checks, GroupWithdrawalChecks $groupChecks, OwnCurrency $currency): void
     {
         // A group is not withdrawn while a project under it is open: its tasks would have no convenor (#326).
         $groupChecks->add(function (Group $group): ?string {
@@ -62,8 +63,10 @@ final class RegisterPages
 
             return $figures === null ? null : ['hours' => $figures, 'hoursPeriod' => $hours['period']];
         });
-        $slots->add('register.lot.owner', WorkHoursServiceProvider::KEY, 'workhours::register.currency-choice', function (array $c): ?array {
-            if (! Gate::allows('view-register')) {
+        $slots->add('register.lot.owner', WorkHoursServiceProvider::KEY, 'workhours::register.currency-choice', function (array $c) use ($currency): ?array {
+            // For whoever sees the register, and for the owner themself (#475); not for a tenant or a co-owner.
+            $seesAll = Gate::allows('view-register');
+            if (! $seesAll && $c['owner']->contactId !== (int) self::viewer()->id) {
                 return null;
             }
 
@@ -76,6 +79,9 @@ final class RegisterPages
                 'choices' => $choices,
                 'altCurrencyName' => $altName,
                 // The owner who receives the invoices, while the ownership lasts, chooses; the others keep their history.
+                'ownChoice' => Gate::denies('edit-register') && $currency->mayChoose(self::viewer(), $c['owner']),
+                // The notes are an officer's free text, as the lot notes are (#192).
+                'seesNotes' => $seesAll,
                 'chooses' => $c['owner']->receivesInvoice && $c['owner']->hasNotEndedBy($c['today']),
                 'todayChoice' => $choices->first(fn (CurrencyChoice $choice) => $choice->getAttribute('effective_from')->toDateString() <= $c['today']),
                 'labels' => $choices->mapWithKeys(fn (CurrencyChoice $choice) => [$choice->id => CurrencyChoice::label($choice->currency, $altName)])->all(),

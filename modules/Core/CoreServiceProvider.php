@@ -57,6 +57,7 @@ use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Modules\ModuleServiceProvider;
 use Modules\Core\Modules\ModuleStates;
+use Modules\Core\Pages\Checklist;
 use Modules\Core\Pages\Format;
 use Modules\Core\Pages\HomeComposer;
 use Modules\Core\Pages\HomeLines;
@@ -123,6 +124,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         // One per request or job: it remembers the versions it has read (#172).
         $this->app->scoped(PolicySettings::class);
         $this->app->singleton(PageSlots::class);
+        $this->app->singleton(Checklist::class);
         $this->app->singleton(Menu::class);
         $this->app->singleton(StopPages::class);
         $this->app->singleton(PersonPages::class);

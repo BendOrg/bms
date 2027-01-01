@@ -16,6 +16,7 @@ use Modules\Core\CoreServiceProvider;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
+use Modules\Core\Pages\Checklist;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
 use Modules\Core\Pages\PageSlots;
@@ -190,7 +191,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
         // The log-in panel's facts come from a view composer, not from the view (#220).
         View::composer('register::contacts._login', LoginPanelComposer::class);
 
-        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
+        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class), $this->app->make(Checklist::class));
 
         // Someone who has not yet checked their details sees the welcome first; after Core's own web middleware.
         $this->app->make(HttpKernel::class)->appendMiddlewareToGroup('web', WelcomeFirst::class);

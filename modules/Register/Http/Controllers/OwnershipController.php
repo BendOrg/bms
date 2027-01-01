@@ -162,15 +162,35 @@ class OwnershipController extends Controller
     {
         $lot = Lot::current()->findOrFail($lot);
 
-        $chosen = DB::transaction(function () use ($lot, $owner) {
-            $chosen = LotOwner::currentOwnersOf($lot->id)->with('contact')->lockForUpdate()->findOrFail($owner);
-            // Someone being removed receives no more invoices (#76).
-            abort_if($chosen->contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
-            LotOwner::moveInvoiceTickTo($chosen);
+        $chosen = DB::transaction(fn () => $this->sendInvoicesTo($lot, $owner), 3);
+
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "Invoices for this lot now go to {$chosen->contact->getAttribute('name')}.");
+    }
+
+    /** An owner of the lot chooses which of its owners pays the bills, or confirms the one BMS ticked; no approval (#475). */
+    public function receivesInvoiceForOwner(Lot $lot, int $owner): RedirectResponse
+    {
+        $actor = LotOwnerControls::owner();
+        $chosen = DB::transaction(function () use ($lot, $owner, $actor) {
+            $chosen = $this->sendInvoicesTo($lot, $owner);
+            if ($chosen->wasChanged(['receives_invoice', 'invoice_chosen_at'])) {
+                OwnerChange::record($lot, $actor, 'invoice_payer', null, $chosen->contact);
+            }
 
             return $chosen;
         }, 3);
 
-        return redirect()->route('register.lots.show', $lot->id)->with('status', "Invoices for this lot now go to {$chosen->contact->name}.");
+        return redirect(route('register.lots.show', $lot->id, false).'#owner-'.$chosen->id)->with('status', "Lot {$lot->lot_no}: the bills go to {$chosen->contact->getAttribute('name')}.");
+    }
+
+    /** Inside the caller's transaction. */
+    private function sendInvoicesTo(Lot $lot, int $owner): LotOwner
+    {
+        $chosen = LotOwner::currentOwnersOf($lot->id)->with('contact')->lockForUpdate()->findOrFail($owner);
+        // Someone being removed receives no more invoices (#76).
+        abort_if($chosen->contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
+        LotOwner::moveInvoiceTickTo($chosen, chosen: true);
+
+        return $chosen;
     }
 }

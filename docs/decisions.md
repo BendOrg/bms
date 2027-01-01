@@ -8,6 +8,7 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2027-01-02 | The home page shows a checklist until everything on it is set: which of a lot's several owners pays the bills, the currency the paying owner pays work hours in, and a group to join. Owners set the first two themselves, without approval; a change of payer is listed for the officers. An owner's choice of currency counts for every bill not made yet. | #475, `modules/Core/Pages/Checklist.php` |
 | 2027-01-02 | *Where I live* is part of *My details*: every lot one lives on or owns is there, those lived on first. The lot page is for whoever sees the register; its address leads anyone else to *My details*. | #474 |
 | 2027-01-02 | The jobs one took are at the top of the *Job board*, the done ones in a fold. *My jobs* is no longer a page; its address leads to the board. | #473 |
 | 2027-01-02 | *Task lists* stars the open tasks one has worked on, and lists them in a panel at the top, the latest first. It goes by the hours one worked oneself. | #472, `modules/WorkHours/Tasks/OwnTasks.php` |

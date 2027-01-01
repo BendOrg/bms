@@ -58,7 +58,7 @@
     </section>
 
     <section id="component-card">
-        <x-section-heading>card, card-title, stat, tile, action-tile, pill-select, fact, todo-line, waiting-line</x-section-heading>
+        <x-section-heading>card, card-title, stat, tile, action-tile, pill-select, fact, todo-line, waiting-line, checklist-line</x-section-heading>
         <div class="mb-4 grid gap-4 sm:grid-cols-2">
             @foreach (['teal', 'orange', 'amber', 'leaf'] as $tone)
                 <x-card :tone="$tone">
@@ -110,6 +110,13 @@
                 <ul class="mt-2 space-y-1">
                     <x-todo-line href="#">Answer a question about your hours.</x-todo-line>
                     <x-todo-line href="#">A second to-do line.</x-todo-line>
+                </ul>
+            </x-card>
+            <x-card tone="amber">
+                <x-card-title>Checklist lines (home page)</x-card-title>
+                <ul class="mt-2 space-y-2">
+                    <x-checklist-line href="#">Something still to set.</x-checklist-line>
+                    <x-checklist-line href="#" done>Something already set.</x-checklist-line>
                 </ul>
             </x-card>
             <x-card tone="amber">
