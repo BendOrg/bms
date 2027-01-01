@@ -240,6 +240,7 @@
         <div class="flex items-center gap-4">
             <x-icon name="chevron-down" class="size-5" />
             <x-icon name="menu" class="size-5" />
+            <x-icon name="star" class="size-5" />
             <x-two-step-lock />
         </div>
     </section>

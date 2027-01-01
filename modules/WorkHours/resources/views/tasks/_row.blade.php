@@ -1,8 +1,8 @@
-{{-- One task in its project's list; htmx swaps the row in place. The list passes $canClose, worked out once per group;
-     TaskRowComposer works out $record, $close, $reopen, $decline and $state. --}}
+{{-- One task in its project's list; htmx swaps the row in place. The list passes $canClose, worked out once per group, and $ownTaskIds, once per page;
+     TaskRowComposer works out $own, $record, $close, $reopen, $decline and $state. --}}
 <tr id="task-{{ $task->id }}">
     <td>
-        <span class="font-semibold">{{ $task->name }}</span>
+        <span class="flex gap-1.5">@if ($own)<x-icon name="star" class="mt-0.5 size-4 flex-none text-primary-edge" /><span class="sr-only">You have worked on this: </span>@endif<span class="font-semibold">{{ $task->name }}</span></span>
         @if ($task->scope)<span class="block text-muted">{{ $task->scope }}</span>@endif
     </td>
     <td>
@@ -22,7 +22,7 @@
             @if ($record || $close || $decline)
                 <div class="flex flex-wrap items-start gap-2">
                     @if ($record)
-                        <x-button variant="secondary" size="sm" class="max-sm:whitespace-normal" :href="route('wh.record', ['task' => $task->id], false)">Record hours<span class="sr-only"> on {{ $task->name }}</span></x-button>
+                        @include('workhours::tasks._record-button')
                     @endif
                     @if ($decline)
                         {{-- The reason is asked for in a pop-up, so the row stays two buttons (#383). The form inside still

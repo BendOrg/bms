@@ -16,6 +16,8 @@
         </div>
     @endif
 
+    @includeWhen($ownTasks->isNotEmpty(), 'workhours::tasks._own')
+
     @if (count($heads) > 1)
         <p class="mb-3 print:hidden"><x-button type="button" variant="secondary" size="sm" data-sections-toggle>Open all</x-button></p>
     @endif

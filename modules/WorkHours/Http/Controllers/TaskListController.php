@@ -15,6 +15,7 @@ use Modules\WorkHours\Groups\GroupPages;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\AddTask;
+use Modules\WorkHours\Tasks\OwnTasks;
 use Modules\WorkHours\Tasks\ProjectLists;
 use Modules\WorkHours\Tasks\ReviewTask;
 use Modules\WorkHours\Tasks\TaskStatus;
@@ -50,6 +51,9 @@ class TaskListController extends Controller
 
         return view('workhours::tasks.index', [
             'heads' => array_values($heads),
+            // The tasks the viewer has worked on: listed at the top, and starred below (#472).
+            'ownTasks' => $own = OwnTasks::open($user),
+            'ownTaskIds' => $own->modelKeys(),
             'closesAny' => $closable->isNotEmpty(),
             'canRecord' => Gate::forUser($user)->any(['record-own-hours', 'record-for-others']),
             'join' => GroupMemberships::joining($user),

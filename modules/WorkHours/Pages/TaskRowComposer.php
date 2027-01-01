@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Tasks\OwnTasks;
 use Modules\WorkHours\Tasks\TaskStatus;
 
 /**
@@ -28,6 +29,7 @@ class TaskRowComposer
 
         $view->with([
             'group' => $group,
+            'own' => isset($data['ownTaskIds']) ? in_array($task->id, $data['ownTaskIds'], true) : $user !== null && OwnTasks::includes($user, $task),
             // Opens Record time with this task picked (#470).
             'record' => $user !== null && $open && Gate::forUser($user)->any(['record-own-hours', 'record-for-others']),
             'close' => $closesGroup && $open,
