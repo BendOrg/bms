@@ -10,7 +10,7 @@ use Modules\Groups\Models\Group;
 use Modules\WorkHours\Tasks\ProjectLists;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
-/** Work hours' part of a group's page: its open projects and their tasks (#417). */
+/** Work hours' part of a group's page: its open projects with their tasks (#417) and jobs (#445). */
 final class GroupPages
 {
     public static function register(PageSlots $slots): void
@@ -26,7 +26,7 @@ final class GroupPages
 
             return [
                 'group' => $group,
-                'projects' => ProjectLists::open(collect([$group]))->get($group->id, collect()),
+                'projects' => ProjectLists::open(collect([$group]), withJobs: true)->get($group->id, collect()),
                 'managesGroup' => Gate::allows('manage-group-tasks', $group),
                 'canAdd' => $user !== null && $user->withdrawn_at === null && Gate::allows('add-task'),
             ];

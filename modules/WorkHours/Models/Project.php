@@ -55,6 +55,22 @@ class Project extends Model
         return $this->hasMany(Task::class);
     }
 
+    /**
+     * The tasks of the project's jobs on the job board; each has its boardJob.
+     *
+     * @return HasMany<Task, $this>
+     */
+    public function boardTasks(): HasMany
+    {
+        return $this->hasMany(Task::class)->where('is_board', true);
+    }
+
+    /** How many open tasks the lists say it has: its tasks and its jobs still to be done (ProjectLists, with jobs). */
+    public function openCount(): int
+    {
+        return $this->tasks->count() + $this->boardTasks->count();
+    }
+
     /** The record belongs to no person: its typed text goes into slots with no owner (#165). */
     public function auditPersonOwner(): ?int
     {

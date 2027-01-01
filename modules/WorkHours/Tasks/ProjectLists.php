@@ -14,12 +14,13 @@ final class ProjectLists
 {
     /**
      * The groups' projects that are neither completed nor withdrawn, by name, grouped by group id;
-     * with their open tasks by name when $withTasks.
+     * with their open tasks by name when $withTasks, and their jobs on the board still to be done when $withJobs:
+     * for a page that shows a group's work, never for one that records hours (#445).
      *
      * @param  Collection<int, Group>  $groups
      * @return Collection<int|string, EloquentCollection<int, Project>>
      */
-    public static function open(Collection $groups, bool $withTasks = true): Collection
+    public static function open(Collection $groups, bool $withTasks = true, bool $withJobs = false): Collection
     {
         $query = Project::query()
             ->whereNull('completed_at')
@@ -29,6 +30,13 @@ final class ProjectLists
             $query->with(['tasks' => function (HasMany $tasks): void {
                 /** @var HasMany<Task, Project> $tasks */
                 $tasks->getQuery()->open()->orderBy('name');
+            }]);
+        }
+
+        if ($withJobs) {
+            $query->with(['boardTasks' => function (HasMany $tasks): void {
+                /** @var HasMany<Task, Project> $tasks */
+                $tasks->getQuery()->jobToDo()->with('boardJob')->orderBy('name');
             }]);
         }
 

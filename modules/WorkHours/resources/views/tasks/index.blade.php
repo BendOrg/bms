@@ -78,7 +78,7 @@
                                 @endif
                             </div>
                         </div>
-                        @if ($project->tasks->isEmpty())
+                        @if ($project->openCount() === 0)
                             <x-empty>No open tasks.</x-empty>
                         @else
                             <x-table labelledby="project-{{ $project->id }}-heading">
@@ -88,6 +88,9 @@
                                 <tbody>
                                     @foreach ($project->tasks as $task)
                                         @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $part['group'])), 'row' => 'task', 'error' => null, 'canManage' => $part['manages']])
+                                    @endforeach
+                                    @foreach ($project->boardTasks as $task)
+                                        @include('workhours::tasks._job', ['task' => $task, 'manages' => $part['manages']])
                                     @endforeach
                                 </tbody>
                             </x-table>
