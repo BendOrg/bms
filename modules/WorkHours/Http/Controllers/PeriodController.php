@@ -42,21 +42,23 @@ class PeriodController extends Controller
     public function go(Request $request, PeriodCalendar $calendar): RedirectResponse
     {
         $pages = ['overview' => 'wh.periods.show', 'summary' => 'wh.periods.summary', 'tasks' => 'wh.periods.tasks', 'task' => 'wh.periods.task',
-            'unapproved' => 'wh.periods.unapproved', 'shortfall' => 'wh.periods.shortfall', 'doubles' => 'wh.periods.doubles'];
+            'unapproved' => 'wh.periods.unapproved', 'shortfall' => 'wh.periods.shortfall', 'doubles' => 'wh.periods.doubles',
+            'households' => 'wh.periods.households', 'household' => 'wh.periods.household', 'person' => 'wh.periods.person'];
         $to = $request->query('to');
         $chosen = $request->query('period');
         if (! is_string($to) || ! isset($pages[$to]) || ! is_string($chosen)) {
             abort(404);
         }
         $start = $calendar->fromKey($chosen)->key();
-        if ($to !== 'task') {
+        if (! in_array($to, ['task', 'household', 'person'], true)) {
             return redirect()->route($pages[$to], $start);
         }
-        // One task's entries: the task stays, the period changes. The page itself checks the ability and that the task exists.
-        $task = $request->query('task');
-        abort_unless(is_string($task) && ctype_digit($task), 404);
+        // A page about one task, household or person: that stays, the period changes. The page itself checks the
+        // ability and that what it is about exists.
+        $about = $request->query($to);
+        abort_unless(is_string($about) && ctype_digit($about), 404);
 
-        return redirect()->route($pages[$to], [$start, (int) $task]);
+        return redirect()->route($pages[$to], [$start, (int) $about]);
     }
 
     public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles, BilledPeriods $billed): View

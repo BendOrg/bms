@@ -51,6 +51,7 @@ it('gives each work-hours ability to exactly the starter groups the map names, a
     $matrix = [
         'record-for-others' => ['finance-team', 'bookkeepers', 'admin-team'],
         'view-wh-periods' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
+        'view-wh-households' => ['finance-team', 'admin-team'],
         'move-wh-entries' => ['finance-team', 'admin-team'],
         'view-wh-reports' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
         'manage-exemptions' => ['finance-team', 'admin-team'],

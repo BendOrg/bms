@@ -8,6 +8,7 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2027-01-01 | Admin-level groups drill down from a period to each household's tasks and to each person's entries, under an ability of its own, `view-wh-households`. Hours still belong to people: an entry is listed under the household the person lived in on the day of the work, a home before a stay. | [#444](https://github.com/BendOrg/bms/issues/444) |
 | 2027-01-01 | Task lists has no "Complete the project" button: projects are hardly ever closed, one press took a project and its tasks off every list, and no page brings it back. The button stays on the group's own page. | [#443](https://github.com/BendOrg/bms/issues/443) |
 | 2027-01-01 | The description of an old BMS entry becomes a finished task that carries its hours, instead of every entry going on a task called "General": the old BMS filed nothing on a task, so that name was everywhere. Entries with the same words in the same project share a task, and those with none go on "No description". This replaces the "General" task of the 2026-12-20 import design; its "General" project, for what was filed on a group itself, stays. | [#442](https://github.com/BendOrg/bms/issues/442) |
 | 2026-12-28 | A membership or a role may start before the day its group was added to BMS, because groups are entered or imported long after they were formed. It still cannot start in the future, and a role cannot start before the person joined. | [#434](https://github.com/BendOrg/bms/issues/434) |

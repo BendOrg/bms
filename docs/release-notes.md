@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Who did what, by household and by person (#444)
+
+*Hours periods* has a new button, *Tasks by household*: each household's tasks in the period, who did them, and one person's entries. It needs the new ability `view-wh-households` (See who did what). A new site gives it to the Finance Team and the Admin Team. A deploy does not change the groups of a site that already exists, so there a system admin ticks it on the *Access groups* page for each group that should have it; the group needs `view-wh-periods` too.
+
 ## Old descriptions become finished tasks (#442)
 
 The import of the old BMS no longer puts hours on a task called "General": each entry's description becomes a finished task. The release does not change what is imported already. To see it on a site with imported data, run the import again, which starts from an emptied database, so everything typed in since the last import goes too: groups' members and roles, access groups, log-ins' passwords and two-step set-up, and new hours. Take note of what you want back first.

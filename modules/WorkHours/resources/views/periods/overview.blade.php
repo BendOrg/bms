@@ -21,6 +21,9 @@
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         @if ($billingOn)<x-button variant="secondary" size="sm" href="{{ route('wh.periods.shortfall', $period->key(), false) }}">Shortfall list</x-button>@endif
         <x-button variant="secondary" size="sm" href="{{ route('wh.periods.tasks', $period->key(), false) }}">Tasks this period</x-button>
+        @can('view-wh-households')
+            <x-button variant="secondary" size="sm" href="{{ route('wh.periods.households', $period->key(), false) }}">Tasks by household</x-button>
+        @endcan
         @can('view-wh-reports')
             <x-button variant="secondary" size="sm" href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Unapproved tasks <x-badge :kind="$unapprovedTotal > 0 ? 'warn' : 'muted'">@hours($unapprovedTotal) h</x-badge></x-button>
         @endcan
