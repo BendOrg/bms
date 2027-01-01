@@ -118,7 +118,7 @@ class RecordController extends Controller
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
             'person' => $person,
-            'lines' => self::lines($register, $user, $today),
+            'lines' => self::lines($register, $window, $user, $today),
             'blankLine' => self::peopleOn($user, RecordEntry::creditChoices($register, $today), null, null),
             'maxLines' => config()->integer('workhours.lines_per_save'),
             'totals' => $totals->for($user, $today),
@@ -152,7 +152,7 @@ class RecordController extends Controller
     }
 
     /** Who did the work and whom it counts for, for the work date the form now shows (#417). */
-    public function people(Request $request, RegisterReader $register): View
+    public function people(Request $request, RegisterReader $register, RecordingWindow $window): View
     {
         $user = $request->user();
         abort_unless(Gate::forUser($user)->any(['record-for-others', 'record-own-hours']), 403);
@@ -160,9 +160,20 @@ class RecordController extends Controller
         $lines = $request->query('lines');
         $number = is_array($lines) ? array_key_first($lines) : null;
         $line = is_int($number) && is_array($lines[$number]) ? $lines[$number] : [];
-        $on = BendDate::dayOr($line['work_date'] ?? null, CarbonImmutable::now()->startOfDay());
+        $on = self::listDay($window, $user, $line['work_date'] ?? null, CarbonImmutable::now()->startOfDay());
 
         return view('workhours::record._people', ['n' => $number ?? 0] + self::peopleOn($user, RecordEntry::creditChoices($register, $on), $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null));
+    }
+
+    /**
+     * The day whose people a line lists. A date that takes no hours lists today's, so a resident cannot look up who
+     * lived at Bend on any day in the past (#477).
+     */
+    private static function listDay(RecordingWindow $window, Contact $user, mixed $sent, CarbonImmutable $today): CarbonImmutable
+    {
+        $day = BendDate::dayOr($sent, $today);
+
+        return $window->allows($day, $today) || Gate::forUser($user)->allows('record-for-others') ? $day : $today;
     }
 
     /**
@@ -170,15 +181,15 @@ class RecordController extends Controller
      *
      * @return array<int|string, array{me: Contact, forOthers: bool, workers: Collection<int, Contact>, countsFor: Collection<int, Contact>, chosenWorker: string, chosen: string}>
      */
-    private static function lines(RegisterReader $register, Contact $user, CarbonImmutable $today): array
+    private static function lines(RegisterReader $register, RecordingWindow $window, Contact $user, CarbonImmutable $today): array
     {
         $sent = array_filter((array) old('lines', []), fn (mixed $line, int|string $number): bool => is_int($number) && is_array($line), ARRAY_FILTER_USE_BOTH);
         // The page never sends more than this; a request that does is refused, and only the first lines come back.
         $sent = array_slice($sent, 0, config()->integer('workhours.lines_per_save'), true);
         // Lines on the same day share one list, so each day is read once.
         $choices = [];
-        $lines = array_map(function (array $line) use ($register, $user, $today, &$choices): array {
-            $on = BendDate::dayOr($line['work_date'] ?? null, $today);
+        $lines = array_map(function (array $line) use ($register, $window, $user, $today, &$choices): array {
+            $on = self::listDay($window, $user, $line['work_date'] ?? null, $today);
             $choices[$on->toDateString()] ??= RecordEntry::creditChoices($register, $on);
 
             return self::peopleOn($user, $choices[$on->toDateString()], $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null);

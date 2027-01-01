@@ -4,9 +4,12 @@ namespace Modules\WorkHours\Entries;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
+use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Values\Hours;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
@@ -22,14 +25,16 @@ class DoubleCheck
     public function __construct(
         private readonly PolicySettings $settings,
         private readonly PeriodCalendar $calendar,
+        private readonly RegisterReader $register,
     ) {}
 
     /**
-     * Why the new line may be a double, in plain words. Empty when nothing looks wrong.
+     * Why the new line may be a double, in plain words. Empty when nothing looks wrong. Someone who gives hours to
+     * a neighbour learns only that there may be some already, not how many or where from (#477).
      *
      * @return list<string>
      */
-    public function reasons(int $workerId, int $creditId, CarbonImmutable $date, int $taskId, float $hours): array
+    public function reasons(Contact $by, int $workerId, int $creditId, CarbonImmutable $date, int $taskId, float $hours): array
     {
         $reasons = [];
 
@@ -42,7 +47,14 @@ class DoubleCheck
             ->orderBy('id')
             ->get();
 
+        $seesPerson = $sameTaskAndDay->isNotEmpty() && $this->seesHoursOf($by, $creditId, $date);
+
         foreach ($sameTaskAndDay as $entry) {
+            if (! $seesPerson && ! in_array($by->id, [$entry->worker_contact_id, $entry->entered_by], true)) {
+                $reasons[] = 'Hours on the same task and day may already be recorded for this person.';
+
+                continue;
+            }
             $recorded = Format::hours($entry->hours);
             $source = $entry->source();
             if ($entry->worker_contact_id !== $workerId) {
@@ -60,6 +72,15 @@ class DoubleCheck
         }
 
         return array_values(array_unique($reasons));
+    }
+
+    /** Whether the person recording may know the other's hours: their own, a housemate's, someone's they care for, or by their work. */
+    private function seesHoursOf(Contact $by, int $personId, CarbonImmutable $date): bool
+    {
+        return $by->id === $personId
+            || Gate::forUser($by)->any(['record-for-others', 'manage-paper-sheets', 'view-wh-lot-hours'])
+            || in_array($personId, $this->register->housemateIds($by->id, $date), true)
+            || $by->isCarerOf(Contact::query()->findOrFail($personId));
     }
 
     /**

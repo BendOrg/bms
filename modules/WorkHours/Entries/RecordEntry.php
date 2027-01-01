@@ -90,7 +90,7 @@ class RecordEntry
             if ($task?->is_board) {
                 $this->onOwnJob($task, $worker, $by, $sheet);
             }
-            $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $tick);
+            $confirmed = $this->checkDoubles($by, $worker, $credit, $date, $task, $hours, $tick);
             // A billed period's figures stay as invoiced (#202).
             $this->billed->refuseOn($countIn ?? $date, $countIn !== null ? 'count_in_period' : 'work_date', 'Hours counted there');
             // Whoever works for a group is in it: they become a member from the day of the work (#460). A job from
@@ -276,11 +276,11 @@ class RecordEntry
      * and a day above the maximum whatever was ticked. A new task cannot have a double yet,
      * but the day total still counts. Returns whether the tick was needed and given.
      */
-    private function checkDoubles(Contact $worker, Contact $credit, CarbonImmutable $date, ?Task $task, float $hours, mixed $tick): bool
+    private function checkDoubles(Contact $by, Contact $worker, Contact $credit, CarbonImmutable $date, ?Task $task, float $hours, mixed $tick): bool
     {
         $overTheDay = $this->doubles->overTheDay($worker->id, $date, $hours);
         $reasons = $task !== null
-            ? $this->doubles->reasons($worker->id, $credit->id, $date, $task->id, $hours)
+            ? $this->doubles->reasons($by, $worker->id, $credit->id, $date, $task->id, $hours)
             : ($overTheDay !== null ? [$overTheDay] : []);
         if ($reasons === []) {
             return false;

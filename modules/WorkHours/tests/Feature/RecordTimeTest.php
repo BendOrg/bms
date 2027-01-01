@@ -469,6 +469,19 @@ it('refuses hours counted for someone who did not live at Bend on the work date 
     expect(Entry::query()->sole()->credit_contact_id)->toBe($leaver->id);
 });
 
+it('shows a resident today\'s people for a date that takes no hours, and not who lived at Bend back then (#477)', function (string $date) {
+    [$user] = rtResident();
+    rtLivesHere('Stayer');
+    rtLivesHere('Longgone', '2015-01-01', '2018-01-01');
+    rtLivesHere('Comingsoon', '2028-01-01');
+    $this->actingAs($user);
+
+    $this->get("/work-hours/record/people?lines[0][work_date]={$date}")->assertOk()
+        ->assertSee('Madeup Stayer')->assertDontSee('Madeup Longgone')->assertDontSee('Madeup Comingsoon');
+    $this->withSession(['_old_input' => ['lines' => [['work_date' => $date]]]])->get('/work-hours/record')->assertOk()
+        ->assertSee('Madeup Stayer')->assertDontSee('Madeup Longgone')->assertDontSee('Madeup Comingsoon');
+})->with(['2016-06-01', '2028-06-01']);
+
 it('offers a resident only the people who lived at Bend on the work date (#417)', function () {
     [$user, $person] = rtResident();
     $household = Household::factory()->create();
