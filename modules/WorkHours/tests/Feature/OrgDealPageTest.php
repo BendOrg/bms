@@ -7,6 +7,7 @@ use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\PeriodBill;
+use Modules\WorkHours\Obligations\OrgDeals;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
@@ -164,4 +165,15 @@ it('gives manage-wh-org-deals to the starter groups that bill periods, never the
         expect(Contact::factory()->inGroup($group)->create()->can('manage-wh-org-deals'))->toBeTrue();
     }
     expect(Contact::factory()->inGroup('auditors')->create()->can('manage-wh-org-deals'))->toBeFalse();
+});
+
+it('lets a system admin make an owner with a log-in an organisation and record its deal, from the form to the pool (#447)', function () {
+    $owner = Contact::factory()->create(['first_name' => 'Made-up Housing', 'last_name' => 'Madeup']);
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
+
+    $this->patch("/contacts/{$owner->id}/edit", ['organisation_name' => 'Made-up Housing', 'first_name' => 'Jo', 'last_name' => 'Madeup', 'email' => $owner->email])->assertSessionHasNoErrors();
+    expect(odpPage($owner->fresh()))->toContain('Work hours deal')->toContain('Not pooling');
+
+    $this->post(route('wh.org-deals.store', [], false), ['contact_id' => $owner->id, 'from_date' => '2027-01-01', 'pools' => '1', 'decision_ref' => 'Made-up decision'])->assertSessionHasNoErrors();
+    expect(OrgDeals::poolingOn(CarbonImmutable::parse('2027-01-01'), [$owner->id]))->toHaveKey($owner->id);
 });

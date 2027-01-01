@@ -8,6 +8,7 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2027-01-01 | A system admin can turn a contact with a log-in into an organisation in one save: the log-in ends with it, and the email stays. Anyone else is sent to a system admin (#447). | #447, `docs/superpowers/specs/2026-12-07-contacts-design.md` |
 | 2027-01-01 | Someone who lives on two lots at once owes hours on each, and their hours count once: first on the lots they own, up to what they owe there, then on the others, where what is over covers housemates or goes into the organisation's pool (#446). | #446, `docs/superpowers/specs/2026-12-04-work-hours-design.md`, "How the hours owed are worked out", rule 1 |
 | 2027-01-01 | A job posted on the job board is open work of its project: Task lists and the group page list it until it is claimed, and count it. Record time and paper sheets still leave it out, because its hours are recorded by claiming it. | [#445](https://github.com/BendOrg/bms/issues/445) |
 | 2027-01-01 | Admin-level groups drill down from a period to each household's tasks and to each person's entries, under an ability of its own, `view-wh-households`. Hours still belong to people: an entry is listed under the household the person lived in on the day of the work, a home before a stay. | [#444](https://github.com/BendOrg/bms/issues/444) |

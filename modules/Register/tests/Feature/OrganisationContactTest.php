@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
@@ -63,4 +64,58 @@ it('leaves organisations out of the move-in list and refuses to move one in', fu
     $this->post("/register/households/{$household->id}/move-in", ['contact_id' => $organisation->id, 'role' => 'owner', 'moved_in' => '2026-02-01'])
         ->assertSessionHasErrors(['contact_id' => 'An organisation cannot live on a lot. Choose a person, such as the one we write to for it.']);
     expect(Occupancy::query()->count())->toBe(0);
+});
+
+describe('a contact with a log-in becomes an organisation (#447)', function () {
+    beforeEach(function () {
+        Mail::fake();
+        $this->admin = Contact::factory()->systemAdmin()->create();
+        $this->owner = Contact::factory()->inGroup('finance-team')->create(['first_name' => 'Made-up Housing', 'last_name' => 'Madeup', 'email' => 'housing@example.test']);
+        $this->form = ['organisation_name' => 'Made-up Housing', 'first_name' => 'Jo', 'last_name' => 'Madeup', 'email' => 'housing@example.test'];
+    });
+
+    it('ends the log-in in the same save and keeps the email', function () {
+        $this->actingAs($this->admin)->get("/contacts/{$this->owner->id}/edit")->assertOk()->assertSee('their log-in ends when you save');
+        $this->patch("/contacts/{$this->owner->id}/edit", $this->form)->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'Made-up Housing (Jo Madeup) is saved as an organisation, and its log-in has ended.');
+
+        $owner = $this->owner->fresh();
+        expect($owner->isOrganisation())->toBeTrue()
+            ->and($owner->login)->toBe(LoginKind::None)
+            ->and($owner->email)->toBe('housing@example.test')
+            ->and($owner->accessGroups()->count())->toBe(0)
+            ->and(AuditEntry::query()->where('action', 'login_change')->where('summary', 'like', '%to make the contact an organisation%')->count())->toBe(1);
+        Mail::assertNothingSent();
+    });
+
+    it('takes a new email in the same save, without the steps for moving a log-in', function () {
+        $this->actingAs($this->admin)->patch("/contacts/{$this->owner->id}/edit", ['email' => 'accounts@example.test'] + $this->form)->assertSessionHasNoErrors();
+
+        expect($this->owner->fresh()->email)->toBe('accounts@example.test');
+        Mail::assertNothingSent();
+    });
+
+    it('sends anyone else to a system admin', function () {
+        $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+        $this->get("/contacts/{$this->owner->id}/edit")->assertOk()->assertDontSee('their log-in ends when you save');
+        $this->patch("/contacts/{$this->owner->id}/edit", $this->form)
+            ->assertSessionHasErrors(['organisation_name' => 'This contact has a log-in, which an organisation cannot have: ask a system admin to make it an organisation, or add the organisation as a contact of its own.'])
+            ->assertSessionDoesntHaveErrors('email');
+
+        expect($this->owner->fresh()->login)->toBe(LoginKind::User);
+    });
+
+    it('refuses a system admin their own contact', function () {
+        $this->actingAs($this->admin)->patch("/contacts/{$this->admin->id}/edit", ['email' => $this->admin->email] + $this->form)
+            ->assertSessionHasErrors(['organisation_name' => 'You are logged in as this contact, so you cannot make it an organisation: add the organisation as a contact of its own.']);
+
+        expect($this->admin->fresh()->login)->toBe(LoginKind::SystemAdmin);
+    });
+
+    it('keeps the log-in of someone who lives on a lot', function () {
+        Occupancy::factory()->create(['contact_id' => $this->owner->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+        $this->actingAs($this->admin)->patch("/contacts/{$this->owner->id}/edit", $this->form)->assertSessionHasErrors('organisation_name');
+
+        expect($this->owner->fresh()->login)->toBe(LoginKind::User)->and($this->owner->fresh()->isOrganisation())->toBeFalse();
+    });
 });
