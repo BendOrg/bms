@@ -234,7 +234,7 @@ it('makes a new organisation the owner, as a contact with no log-in', function (
         ->and($org->login)->toBe(LoginKind::None)
         ->and($org->password)->toBeNull()
         ->and(LotOwner::sole()->contact_id)->toBe($org->id)
-        ->and(AuditEntry::where('module', 'core')->where('subject_id', $org->id)->where('action', 'create')->exists())->toBeTrue();
+        ->and(AuditEntry::where('subject_type', Contact::class)->where('module', 'core')->where('subject_id', $org->id)->where('action', 'create')->exists())->toBeTrue();
 });
 
 it('asks for the organisation and the person we write to for a new organisation', function () {

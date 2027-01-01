@@ -25,7 +25,7 @@ it('creates one invited system admin on an empty system and sends the invitation
         ->and($contact->invited_at)->not->toBeNull()
         ->and($contact->password_set_at)->toBeNull();
     Mail::assertSent(Invitation::class, fn (Invitation $mail) => $mail->hasTo('first.officer@example.test') && $mail->loginUrl === route('core.login'));
-    expect(AuditEntry::query()->where('action', 'create')->where('subject_id', $contact->id)->count())->toBe(1)
+    expect(AuditEntry::query()->where('subject_type', Contact::class)->where('action', 'create')->where('subject_id', $contact->id)->count())->toBe(1)
         ->and(AuditEntry::query()->where('action', 'invite')->where('subject_id', $contact->id)->count())->toBe(1);
 });
 
