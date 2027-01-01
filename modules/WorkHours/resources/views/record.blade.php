@@ -99,7 +99,7 @@
     </x-card>
 
     <x-section-heading id="recent-heading">Recent entries</x-section-heading>
-    <x-help class="mb-2">Entries from @dateLong($earliest) that you did, entered, or that count for you. Correct a wrong one, or withdraw it if the work wasn't done. The old entry stays here, marked withdrawn.</x-help>
+    <x-help class="mb-2">Entries from @dateLong($earliest) that you did, entered, or that count for you. Edit a wrong one, or withdraw it if the work wasn't done. The old entry stays here, marked withdrawn.</x-help>
     @if ($entries->isEmpty())
         <x-empty>No entries yet.</x-empty>
     @else

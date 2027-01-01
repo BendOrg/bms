@@ -56,11 +56,11 @@ class EntryQuestionController extends Controller
         $correct->correct($this->viewer($request), $entry, $data, $data['reason'] ?? null, $ownSlip);
 
         if ($ownSlip || $request->input('back') === 'record') {
-            return redirect()->route('wh.record')->with('status', 'The entry is corrected. The old one stays on the list, marked withdrawn.');
+            return redirect()->route('wh.record')->with('status', 'Your changes are saved. The old entry stays on the list, marked withdrawn.');
         }
 
         return ($answers ? $this->toHours($request, $entry) : $this->toDoubles($entry, $calendar))
-            ->with('status', 'The entry is corrected. The old one stays on the list, marked withdrawn.');
+            ->with('status', 'Your changes are saved. The old entry stays on the list, marked withdrawn.');
     }
 
     private function toDoubles(Entry $entry, PeriodCalendar $calendar): RedirectResponse

@@ -20,7 +20,7 @@ class WorkHoursAbilities
     public static function register(AbilityRegistry $registry): void
     {
         $registry->add(
-            new AbilityDefinition('record-own-hours', WorkHoursServiceProvider::KEY, 'Record my own hours', 'Record hours one worked, and correct or withdraw one\'s own entries while their date can still be recorded.', true, selfService: true),
+            new AbilityDefinition('record-own-hours', WorkHoursServiceProvider::KEY, 'Record my own hours', 'Record hours one worked, and edit or withdraw one\'s own entries while their date can still be recorded.', true, selfService: true),
             new AbilityDefinition('record-for-others', WorkHoursServiceProvider::KEY, 'Record hours for others', 'Record hours that someone else worked.', true),
             new AbilityDefinition('add-task', WorkHoursServiceProvider::KEY, 'Add tasks', 'Add a task to a group\'s project.', true, selfService: true),
             new AbilityDefinition('use-board', WorkHoursServiceProvider::KEY, 'Use the job board', 'Post, take, give back and claim jobs on the job board.', true, selfService: true),
@@ -42,7 +42,7 @@ class WorkHoursAbilities
             new AbilityDefinition('manage-group-tasks', WorkHoursServiceProvider::KEY, 'Manage a group\'s tasks', 'Every group\'s tasks, or those of a current group one is a member of.', true, objectRule: true),
             new AbilityDefinition('withdraw-entry', WorkHoursServiceProvider::KEY, 'Withdraw an entry', 'An entry from paper, the job board or a person who cannot log in, one\'s own online entry while its date can still be recorded, or one\'s own entry that an officer asked about.', true, objectRule: true),
             new AbilityDefinition('answer-wh-entry', WorkHoursServiceProvider::KEY, 'Answer for an entry', 'The person who did the work, or a carer when they cannot log in, while an officer\'s question about it is open.', true, objectRule: true),
-            new AbilityDefinition('correct-wh-entry', WorkHoursServiceProvider::KEY, 'Correct an entry', 'One\'s own online entry while its date can still be recorded, whoever may answer for it, or an officer for a person who cannot log in. Never a job-board claim.', true, objectRule: true),
+            new AbilityDefinition('correct-wh-entry', WorkHoursServiceProvider::KEY, 'Edit an entry', 'One\'s own online entry while its date can still be recorded, whoever may answer for it, or an officer for a person who cannot log in. Never a job-board claim.', true, objectRule: true),
             new AbilityDefinition('withdraw-board-job', WorkHoursServiceProvider::KEY, 'Withdraw a board job', 'Its poster, or the group\'s managers.', true, objectRule: true),
             new AbilityDefinition('view-board-photo', WorkHoursServiceProvider::KEY, 'See a board photo', 'The group\'s managers, the person who did the job, and whoever sees every photo.', false, objectRule: true),
         );

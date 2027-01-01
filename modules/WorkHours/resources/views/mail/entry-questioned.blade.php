@@ -5,7 +5,7 @@
 
 {{ $asked }}
 
-On My hours you can say that it is right, correct it, or withdraw it. The hours count as recorded until then, and stay that way if you do nothing.
+On My hours you can say that it is right, edit it, or withdraw it. The hours count as recorded until then, and stay that way if you do nothing.
 
 <x-mail::button :url="$url">
 Answer on My hours

@@ -14,7 +14,7 @@
         <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Overview</x-back-link>
     </div>
 
-    <x-help class="mb-4 max-w-3xl">Look at these before billing. Each group is either one person's lines for the same task and day, or one person's day with more hours than allowed. Accept the lines that are right, and ask the person about one that may not be: they get an email, and can say it is right, correct it or withdraw it on My hours. Hours in question still count, and are billed as recorded if no answer comes. A group leaves this list once all its lines are accepted, or the lines left are no longer a double.</x-help>
+    <x-help class="mb-4 max-w-3xl">Look at these before billing. Each group is either one person's lines for the same task and day, or one person's day with more hours than allowed. Accept the lines that are right, and ask the person about one that may not be: they get an email, and can say it is right, edit it or withdraw it on My hours. Hours in question still count, and are billed as recorded if no answer comes. A group leaves this list once all its lines are accepted, or the lines left are no longer a double.</x-help>
 
     @if ($groups === [])
         <x-empty>Nothing is waiting to be looked at in this period.</x-empty>

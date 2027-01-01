@@ -41,7 +41,7 @@ final class EntryQuestions
             }
             $answerers = EntryAnswerers::of($current->worker);
             if ($answerers->isEmpty()) {
-                throw self::refused('This person has no log-in to answer with. Talk to them, then correct or withdraw the entry for them.');
+                throw self::refused('This person has no log-in to answer with. Talk to them, then edit or withdraw the entry for them.');
             }
             // A question opens the entry to its person past the cut-off, so nobody asks themselves, and only a possible
             // double is asked about.
