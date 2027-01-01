@@ -11,14 +11,13 @@
     @endif
 
     <div class="grid gap-4 md:grid-cols-2 md:items-start">
-        {{-- With neither a summary nor a to-do, the You card is not shown. --}}
+        {{-- With neither a summary nor a to-do, this card is not shown. The summary names itself (#452): "Your work hours". --}}
         @if ($summary !== null || $todo !== null)
             <x-card tone="teal">
-                <x-card-title>You</x-card-title>
                 @if ($summary !== null)
-                    <div class="mt-2 space-y-2">{{ $summary }}</div>
+                    <div class="mb-4 space-y-2">{{ $summary }}</div>
                 @endif
-                <x-card-title :level="3" class="mt-4 text-base">To do</x-card-title>
+                <x-card-title>To do</x-card-title>
                 @if ($todo !== null)
                     <ul class="mt-1 space-y-1">{{ $todo }}</ul>
                 @else

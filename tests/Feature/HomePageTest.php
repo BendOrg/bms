@@ -158,20 +158,22 @@ it('shows a hand-set leaving user their hours and My details, and nothing their 
         ->assertSee('Nothing to do right now.');
 });
 
-it('shows the You card with nothing to do when only the hours fill it, and leaves it out with work hours off', function () {
+it('shows the card of the work hours with nothing to do when only the hours fill it, and leaves it out with work hours off', function () {
     Mail::fake();
     WorkHoursRulesFixture::save();
     $resident = Contact::factory()->inGroup('residents')->create(['first_name' => 'Zebedee', 'details_confirmed_at' => now()]);
 
     $this->actingAs($resident)->get('/')->assertOk()
-        ->assertSeeHtml('>You</h2>')
-        ->assertSeeInOrder(['Hours left this period', 'To do', 'Nothing to do right now.']);
+        ->assertSeeHtml('>Your work hours</h2>')
+        ->assertDontSeeHtml('>You</h2>')
+        ->assertSeeInOrder(['Your work hours', 'Hours left this period', 'To do', 'Nothing to do right now.']);
 
     app(ModuleRegistry::class)->switchTo('workhours', false, 'Test');
     $this->actingAs($resident)->get('/')->assertOk()
         ->assertSee('Good morning, Zebedee')
         ->assertSee('My details')
-        ->assertDontSeeHtml('>You</h2>')
+        ->assertDontSee('Your work hours')
+        ->assertDontSeeHtml('>To do</h2>')
         ->assertDontSee('Nothing to do right now.');
 });
 
