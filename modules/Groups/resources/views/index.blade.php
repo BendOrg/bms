@@ -85,19 +85,7 @@
                         </div>
                     </div>
                     @if ($card['teams']->isNotEmpty())
-                        <x-table :label="'Teams of '.$card['head']->name">
-                            <thead><tr><th>Team</th>@if ($counts !== null)<th>Members</th>@endif<th>Convenors and representatives</th>@if ($join !== null)<th>Join</th>@endif</tr></thead>
-                            <tbody>
-                                @foreach ($card['teams'] as $team)
-                                    <tr>
-                                        <td><a href="{{ route('groups.show', $team->id, false) }}">{{ $team->name }}</a></td>
-                                        @if ($counts !== null)<td class="tabular-nums">{{ $counts[$team->id] ?? 0 }}</td>@endif
-                                        <td>@include('groups::partials.holders', ['group' => $team])</td>
-                                        @if ($join !== null)<td>@include('groups::partials.join', ['group' => $team])</td>@endif
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </x-table>
+                        @include('groups::partials.teams', ['head' => $card['head'], 'teams' => $card['teams']])
                     @endif
                 </x-fold-card>
             @endforeach

@@ -10,8 +10,14 @@
     </div>
     <x-help class="mb-4 max-w-3xl">Every task this period's hours were done on, under its focus group. Open a task to see its entries. This page is for staff only; the GM reports name nobody.</x-help>
 
+    {{-- Each group folds, as on Task lists (#458). --}}
+    @if ($heads !== [])
+        <p class="mb-3 print:hidden"><x-button type="button" variant="secondary" size="sm" data-sections-toggle>Open all</x-button></p>
+    @endif
     @forelse ($heads as $head)
-        <x-heading size="2xl" class="mb-2 mt-6">{{ $head['head'] }}: @hours($head['total']) h</x-heading>
+        <x-collapsible-section id="group-{{ $head['id'] }}">
+        <x-slot:summary>@hours($head['total']) h, {{ trans_choice(':count task|:count tasks', count($head['tasks'])) }}</x-slot:summary>
+        <x-slot:heading>{{ $head['head'] }}</x-slot:heading>
         <x-table label="Tasks in {{ $head['head'] }}">
             <thead>
                 <tr><th>Task</th><th class="text-right">Hours</th><th class="text-right">Entries</th></tr>
@@ -26,6 +32,7 @@
                 @endforeach
             </tbody>
         </x-table>
+        </x-collapsible-section>
     @empty
         <x-empty>No hours count in this period.</x-empty>
     @endforelse

@@ -45,7 +45,7 @@
         @if ($group->isCommittee())
             <x-help class="mb-4">The Coordination Committee is the top of the tree and cannot be withdrawn.</x-help>
         @elseif ($children->isNotEmpty())
-            <x-help class="mb-4">Groups within this one are still current ({{ $children->pluck('name')->join(', ') }}). Withdraw them first.</x-help>
+            <x-help class="mb-4">To withdraw this group, move or withdraw its teams first.</x-help>
         @else
             <x-help class="mb-4">Withdraw is for a group added by mistake, or one that has stopped. Its memberships and roles end today; nothing is deleted.</x-help>
         @endif
@@ -67,6 +67,13 @@
                 Convened by {{ $others->map(fn ($role) => $role->contact->name.($role->until_date !== null ? ' (until '.$role->until_date->format('j M Y').')' : ''))->join(', ', ' and ') }}.
             @endif
         </p>
+    @endif
+
+    @if ($teams->isNotEmpty())
+        <x-card class="mb-6 max-w-3xl">
+            <x-section-heading id="teams-heading">Teams</x-section-heading>
+            @include('groups::partials.teams', ['head' => $group, 'teams' => $teams])
+        </x-card>
     @endif
 
     {{-- The committee's members are its role holders, listed in the card above (#387). --}}

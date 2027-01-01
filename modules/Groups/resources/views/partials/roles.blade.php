@@ -39,7 +39,7 @@
             @if ($group->isCommittee())
                 {{-- Only a representative speaks for anyone: the script shows these for that role alone, and sends them for no other. --}}
                 <div class="flex flex-col gap-3" data-shown-when="role" data-shown-value="representative">
-                <x-field type="select" label="Speaks for a group" name="represents_group_id" help="A representative only" full :returned="old('dialog') === 'give-role'">
+                <x-field type="select" label="Speaks for a group" name="represents_group_id" help="They join this group too, unless they are in it already" full :returned="old('dialog') === 'give-role'">
                     <option value="">No group</option>
                     @foreach ($representable as $target)
                         <option value="{{ $target->id }}" @selected(old('dialog') === 'give-role' && (string) old('represents_group_id') === (string) $target->id)>{{ $target->label() }}</option>

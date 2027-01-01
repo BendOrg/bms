@@ -100,6 +100,60 @@ it('accepts a waiting request to join when the role is given, so the role never 
         ->and($own->fresh()->state)->toBe(MembershipState::Requested);
 });
 
+it('makes a representative a member of the group they speak for, from the same day (#456)', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $cc = GroupsFixture::committee();
+    $land = GroupsFixture::focusGroup('Land');
+    $officer = GroupsFixture::officer();
+    $tess = GroupsFixture::resident();
+
+    $role = app(Roles::class)->give($tess, $cc, Role::Representative, $officer, '2027-01-12', representsGroup: $land);
+
+    $membership = GroupMembership::query()->where('contact_id', $tess->id)->where('group_id', $land->id)->sole();
+    expect($membership->state)->toBe(MembershipState::Current)
+        ->and($membership->from_date->toDateString())->toBe('2027-01-12')
+        ->and($membership->accepted_by)->toBe($officer->id);
+
+    // Giving the role up takes them off the committee, not out of their group.
+    app(Roles::class)->end($role, $officer);
+    expect($membership->fresh()->until_date)->toBeNull();
+});
+
+it('leaves the membership of a representative who is in the group already, and accepts a waiting request (#456)', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $cc = GroupsFixture::committee();
+    $land = GroupsFixture::focusGroup('Land');
+    $officer = GroupsFixture::officer();
+    [$in, $asked, $back] = [GroupsFixture::resident(), GroupsFixture::resident(), GroupsFixture::resident()];
+    $roles = app(Roles::class);
+    $joined = GroupMembership::factory()->create(['contact_id' => $in->id, 'group_id' => $land->id, 'from_date' => '2027-01-15']);
+    $request = GroupMembership::factory()->create(['contact_id' => $asked->id, 'group_id' => $land->id, 'state' => 'requested', 'accepted_by' => null, 'accepted_at' => null]);
+    GroupMembership::factory()->create(['contact_id' => $back->id, 'group_id' => $land->id, 'from_date' => '2026-01-01', 'until_date' => '2027-01-13']);
+
+    foreach ([$in, $asked, $back] as $person) {
+        $roles->give($person, $cc, Role::Representative, $officer, '2027-01-12', representsGroup: $land);
+    }
+
+    $of = fn (Contact $c) => GroupMembership::query()->where('contact_id', $c->id)->where('group_id', $land->id)->orderByDesc('id')->get();
+    expect($of($in))->toHaveCount(1)
+        ->and($joined->fresh()->from_date->toDateString())->toBe('2027-01-15')
+        ->and($of($asked))->toHaveCount(1)
+        ->and($request->fresh()->state)->toBe(MembershipState::Current)
+        // Someone who left the group after the role began is a member again from the day after.
+        ->and($of($back)->first()->from_date->toDateString())->toBe('2027-01-14')
+        ->and($of($back))->toHaveCount(2);
+});
+
+it('says on the page that a representative joins the group too (#456)', function () {
+    $cc = GroupsFixture::committee();
+    $land = GroupsFixture::focusGroup('Land');
+    $tess = GroupsFixture::resident();
+
+    $this->actingAs(GroupsFixture::officer())->get("/groups/{$cc->id}")->assertOk()->assertSee('They join this group too, unless they are in it already');
+    $this->post("/groups/{$cc->id}/roles", ['contact_id' => $tess->id, 'role' => 'representative', 'represents_group_id' => $land->id])
+        ->assertSessionHas('status', fn (string $s) => str_contains($s, "and a member of {$land->label()}"));
+});
+
 it('lets any number hold a role, and refuses only the same role twice to one person', function () {
     $cc = GroupsFixture::committee();
     $social = GroupsFixture::focusGroup('Social');

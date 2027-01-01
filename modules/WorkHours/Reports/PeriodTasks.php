@@ -18,7 +18,7 @@ final class PeriodTasks
      * The heads (a team's parent group, else the group itself) with their tasks: heads most hours first (tree
      * order between equals), tasks in a head most hours first, then by name.
      *
-     * @return list<array{head: string, total: Hours, tasks: list<array{task: Task, path: string, hours: Hours, entries: int}>}>
+     * @return list<array{id: int, head: string, total: Hours, tasks: list<array{task: Task, path: string, hours: Hours, entries: int}>}>
      */
     public static function for(Period $p): array
     {
@@ -45,7 +45,7 @@ final class PeriodTasks
                 continue;
             }
             $group = $task->project->group;
-            $head = $group->kind === 'team' && $group->parent !== null ? $group->parent : $group;
+            $head = self::headOf($group);
             $heads[$head->id] = $head;
             $totals[$head->id] = ($totals[$head->id] ?? Hours::zero())->plus($hoursByTask[$id]);
             $tasks[$head->id][] = [
@@ -68,9 +68,15 @@ final class PeriodTasks
         foreach ($ids as $id) {
             $list = $tasks[$id];
             usort($list, fn (array $a, array $b): int => [$b['hours']->hundredths, $a['task']->name, $a['task']->id] <=> [$a['hours']->hundredths, $b['task']->name, $b['task']->id]);
-            $rows[] = ['head' => $heads[$id]->label(), 'total' => $totals[$id], 'tasks' => $list];
+            $rows[] = ['id' => $id, 'head' => $heads[$id]->label(), 'total' => $totals[$id], 'tasks' => $list];
         }
 
         return $rows;
+    }
+
+    /** The group a task is listed under: a team's focus group (or the committee), else the group itself. */
+    public static function headOf(Group $group): Group
+    {
+        return $group->kind === 'team' && $group->parent !== null ? $group->parent : $group;
     }
 }

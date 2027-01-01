@@ -50,7 +50,7 @@ class RoleController extends Controller
 
         $roles->give($person, $group, $role, $request->user(), $data['from'] ?? null, $representsGroup, $representsOrganisation);
 
-        return redirect()->route('groups.show', $group->id)->with('status', "{$person->getAttribute('name')} is now {$this->name($role)} of {$group->label()}.");
+        return redirect()->route('groups.show', $group->id)->with('status', "{$person->getAttribute('name')} is now {$this->name($role)} of {$group->label()}".($representsGroup === null ? '' : ", and a member of {$representsGroup->label()}").'.');
     }
 
     public function end(Request $request, Roles $roles, GroupRole $role): RedirectResponse

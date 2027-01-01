@@ -263,3 +263,24 @@ it('keeps the add, rename, move and withdraw forms behind buttons and opens one 
     $this->followingRedirects()->from($page)->post("/groups/{$team->id}/move", ['dialog' => 'move-team'])
         ->assertOk()->assertSee('<dialog id="move-team" data-open-on-load', false);
 });
+
+it('lists the teams on a focus group\'s own page as the overview does (#457)', function () {
+    $land = GroupsFixture::focusGroup('Land');
+    $orchard = GroupsFixture::team('Orchard', $land);
+    $fences = GroupsFixture::team('Fences', $land);
+    $elsewhere = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $pat = GroupsFixture::convenor($orchard);
+    $page = route('groups.show', $land, false);
+
+    $this->actingAs(GroupsFixture::resident())->get($page)->assertOk()
+        ->assertSeeInOrder(['Teams', 'Fences', 'no convenor', 'Orchard', $pat->name])
+        ->assertSee('href="'.route('groups.show', $orchard->id, false).'"', false)
+        ->assertSee('Ask to join')->assertDontSee('<th scope="col">Members</th>', false)->assertDontSee($elsewhere->name);
+    $this->actingAs(GroupsFixture::officer())->get($page)->assertSee('<th scope="col">Members</th>', false)
+        ->assertSee('To withdraw this group, move or withdraw its teams first.');
+
+    // A team has none of its own, and the committee lists its own teams.
+    $this->get(route('groups.show', $fences, false))->assertDontSee('teams-heading');
+    GroupsFixture::team('Budget helpers', GroupsFixture::committee());
+    $this->get(route('groups.show', GroupsFixture::committee(), false))->assertSee('teams-heading')->assertSee('Budget helpers');
+});
