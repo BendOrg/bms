@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Staging's imported data is converted in place (#454)
+
+On staging only, run `wh:convert-old-import` once after the deploy, as in "Converting an older import without a wipe". It withdraws the billing mark of every billed period and makes it again, so the period's page shows the new figures. Production needs nothing: its import is made with the current rules.
+
 ## Lot owners confirm stays, and are asked about stays past their end (#452)
 
 The release adds a column to `occupancies` and the nightly job `register:remind-stays` (01:20), which the existing scheduler runs. It emails a lot's owner once about a stay whose expected end passed in the last 14 days (`stay_reminder_days_back` in `modules/Register/config/register.php`). On staging these emails reach only the addresses in `BMS_STAGING_MAIL_TO`; the home page asks either way.

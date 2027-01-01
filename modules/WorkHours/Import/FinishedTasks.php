@@ -57,6 +57,12 @@ final class FinishedTasks
         $this->count++;
     }
 
+    /** A task made earlier: entries with its words go to it instead of a new one (#454). */
+    public function know(Task $task): void
+    {
+        $this->made[(int) $task->getAttribute('project_id')][TaskWords::key($task->getAttribute('name'))] ??= $task;
+    }
+
     public function find(Project $project, ?string $description): Task
     {
         return $this->made[$project->id][TaskWords::key(self::name($description))]

@@ -20,6 +20,7 @@ use Modules\Core\Settings\PolicySettings;
 use Modules\Groups\Api\GroupWithdrawalChecks;
 use Modules\Register\Api\MoveInChecks;
 use Modules\WorkHours\Access\WorkHoursAbilities;
+use Modules\WorkHours\Console\ConvertOldImport;
 use Modules\WorkHours\Console\MintPeriods;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Groups\GroupPages;
@@ -138,7 +139,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
 
     protected function consoleCommands(): array
     {
-        return [MintPeriods::class];
+        return [MintPeriods::class, ConvertOldImport::class];
     }
 
     protected function schedule(Schedule $schedule): void
