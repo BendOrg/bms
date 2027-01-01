@@ -128,7 +128,7 @@ it('refuses a day total above the maximum even with the tick', function () {
     expect(Entry::query()->count())->toBe(1);
 });
 
-it('lists a pair on the doubles page, and "keep all" takes it off the list', function () {
+it('lists a pair on the doubles page, and "accept all" takes it off the list', function () {
     $bookkeeper = Contact::factory()->inGroup('bookkeepers')->create();
     $person = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Twice']);
     $task = Task::factory()->create(['name' => 'Made-up mulching']);
@@ -139,7 +139,7 @@ it('lists a pair on the doubles page, and "keep all" takes it off the list', fun
     $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01')->assertSeeText('Possible doubles 1')
         ->assertSee('/work-hours/periods/2027-01-01/doubles', false);
     $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01/doubles')
-        ->assertOk()->assertSee('Madeup Twice')->assertSee('Made-up mulching')->assertSee('Keep all')->assertDontSee('Madeup Once');
+        ->assertOk()->assertSee('Madeup Twice')->assertSee('Made-up mulching')->assertSee('Accept all')->assertDontSee('Madeup Once');
 
     $this->actingAs($bookkeeper)->post('/work-hours/doubles/keep', ['entry_ids' => [$a->id, $b->id]])
         ->assertRedirect('/work-hours/periods/2027-01-01/doubles');
@@ -155,7 +155,7 @@ it('lists a pair on the doubles page, and "keep all" takes it off the list', fun
 
 it('takes a pair off the list once one line is withdrawn, and lists days over the maximum', function () {
     $treasurer = Contact::factory()->inGroup('finance-team')->create();
-    $person = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Twice']);
+    $person = Contact::factory()->withoutLogin()->create(['first_name' => 'Madeup', 'last_name' => 'Twice']);
     $task = Task::factory()->create();
     $a = dblEntry($person, $task, 2);
     dblEntry($person, $task, 2);
@@ -180,7 +180,7 @@ it('lets the auditor look but not keep, and keeps out everyone else', function (
     $a = dblEntry($person, $task, 2);
     dblEntry($person, $task, 2);
 
-    $this->actingAs($auditor)->get('/work-hours/periods/2027-01-01/doubles')->assertOk()->assertSee('Madeup Twice')->assertDontSee('Keep all');
+    $this->actingAs($auditor)->get('/work-hours/periods/2027-01-01/doubles')->assertOk()->assertSee('Madeup Twice')->assertDontSee('Accept all');
     $this->actingAs($auditor)->post('/work-hours/doubles/keep', ['entry_ids' => [$a->id]])->assertForbidden();
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->get('/work-hours/periods/2027-01-01/doubles')->assertOk();
     [$neighbour] = dblResident();
@@ -191,7 +191,7 @@ it('lets the auditor look but not keep, and keeps out everyone else', function (
 
 it('does not take a "back" address outside the doubles pages', function () {
     $treasurer = Contact::factory()->inGroup('finance-team')->create();
-    $entry = dblEntry(Contact::factory()->create(), Task::factory()->create(), 2);
+    $entry = dblEntry(Contact::factory()->withoutLogin()->create(), Task::factory()->create(), 2);
 
     $this->actingAs($treasurer)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => 'Made-up', 'back' => 'https://example.com/'])
         ->assertRedirect('/work-hours/record');
@@ -199,7 +199,7 @@ it('does not take a "back" address outside the doubles pages', function () {
 
 it('asks why a double is withdrawn in a pop-up behind a Withdraw button, and reopens it when refused', function () {
     $treasurer = Contact::factory()->inGroup('finance-team')->create();
-    $person = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Twice']);
+    $person = Contact::factory()->withoutLogin()->create(['first_name' => 'Madeup', 'last_name' => 'Twice']);
     $task = Task::factory()->create();
     $a = dblEntry($person, $task, 2);
     dblEntry($person, $task, 2);
@@ -208,7 +208,7 @@ it('asks why a double is withdrawn in a pop-up behind a Withdraw button, and reo
 
     $html = $this->actingAs($treasurer)->get($page)->assertOk()->getContent();
     expect($html)->toContain("data-dialog-open=\"{$id}\"")
-        ->and(Str::before($html, "<dialog id=\"{$id}\""))->not->toContain('name="reason"')
+        ->and((string) preg_replace('#<dialog.*?</dialog>#s', '', $html))->not->toContain('name="reason"')
         ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('name="reason"');
 
     $this->followingRedirects()->from($page)->post("/work-hours/entries/{$a->id}/withdraw", ['reason' => ' ', 'back' => $page, 'dialog' => $id])

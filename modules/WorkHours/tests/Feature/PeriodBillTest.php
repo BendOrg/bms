@@ -15,6 +15,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\OrgDeal;
+use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\Task;
@@ -109,6 +110,8 @@ it('refuses new hours, a withdrawal and a carry into a billed period', function 
     $treasurer = pbTreasurer();
 
     $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2026-12-15', 'hours' => '2'])->assertSessionHasErrors('work_date');
+    // An officer may withdraw a paper line, whoever did the work (#452).
+    $entry->forceFill(['paper_sheet_id' => PaperSheet::factory()->create()->id])->save();
     $this->actingAs($treasurer)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => 'Made-up'])->assertSessionHasErrors('entry');
     expect($entry->fresh()->withdrawn_at)->toBeNull();
 

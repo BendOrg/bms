@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
@@ -87,6 +88,12 @@ class Entry extends Model
     public function paperSheet(): BelongsTo
     {
         return $this->belongsTo(PaperSheet::class);
+    }
+
+    /** @return HasMany<EntryQuestion, $this> what officers asked about the entry as a possible double (#452) */
+    public function questions(): HasMany
+    {
+        return $this->hasMany(EntryQuestion::class);
     }
 
     /** An entry's note and reasons are about the person who worked, else the person credited. */

@@ -27,9 +27,9 @@ class EntryWithdrawController extends Controller
 
         $entry->withdraw(trim($data['reason']));
 
-        // The possible-doubles page and a paper sheet's page send their own address to come back to; nothing else is followed.
+        // The possible-doubles page, a paper sheet's page and My hours send their own address to come back to; nothing else is followed.
         $back = $request->input('back');
-        $to = is_string($back) && preg_match('#^/work-hours/(periods/\d{4}-\d{2}-\d{2}/doubles|paper/\d+)\z#', $back) ? $back : route('wh.record', [], false);
+        $to = is_string($back) && preg_match('#^/work-hours(/periods/\d{4}-\d{2}-\d{2}/doubles|/paper/\d+|\?person=\d+)?\z#', $back) ? $back : route('wh.record', [], false);
 
         return redirect($to)->with('status', 'The entry is withdrawn. It stays on the list, marked withdrawn.');
     }

@@ -14,7 +14,7 @@
         <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Overview</x-back-link>
     </div>
 
-    <x-help class="mb-4 max-w-3xl">Look at these before billing. Each group is either one person's lines for the same task and day, or one person's day with more hours than allowed. Withdraw the wrong line, or keep all of them if they are right. A group leaves this list once it has one line, or all its lines are kept.</x-help>
+    <x-help class="mb-4 max-w-3xl">Look at these before billing. Each group is either one person's lines for the same task and day, or one person's day with more hours than allowed. Accept the lines that are right, and ask the person about one that may not be: they get an email, and can say it is right, correct it or withdraw it on My hours. Hours in question still count, and are billed as recorded if no answer comes. A group leaves this list once all its lines are accepted, or the lines left are no longer a double.</x-help>
 
     @if ($groups === [])
         <x-empty>Nothing is waiting to be looked at in this period.</x-empty>
@@ -34,7 +34,7 @@
             </x-heading>
             <x-table labelledby="double-{{ $loop->index }}-heading">
                 <thead>
-                    <tr><th>Task</th><th class="text-right">Hours</th><th>Who</th><th>From</th><th>Note</th><th>Looked at</th><th class="print:hidden">Withdraw</th></tr>
+                    <tr><th>Task</th><th class="text-right">Hours</th><th>Who</th><th>From</th><th>Note</th><th>Status</th><th class="print:hidden">Settle</th></tr>
                 </thead>
                 <tbody>
                     @foreach ($group['entries'] as $entry)
@@ -51,26 +51,37 @@
                             <td>{{ $entry->noteBesideTask() }}</td>
                             <td>
                                 @if ($entry->double_kept_by !== null)
-                                    Kept @date($entry->double_kept_at)
+                                    Accepted @date($entry->double_kept_at)
+                                @elseif (isset($questions[$entry->id]))
+                                    <x-workhours::question-state :question="$questions[$entry->id]" :entry="$entry" />
                                 @elseif ($entry->double_confirmed_by !== null)
                                     <span class="text-muted">Recorded as not a double</span>
                                 @endif
                             </td>
                             <td class="print:hidden">
-                                @can('withdraw-entry', $entry)
-                                    <x-dialog id="withdraw-entry-{{ $entry->id }}" title="Withdraw the entry of {{ $entry->worker->name }}" trigger="Withdraw" button>
-                                        <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex flex-col gap-3">
-                                            @csrf
-                                            <input type="hidden" name="back" value="{{ $back }}">
-                                            <input type="hidden" name="dialog" value="withdraw-entry-{{ $entry->id }}">
-                                            <x-field name="reason" personal-note required maxlength="255" label="Why" full :returned="old('dialog') === 'withdraw-entry-'.$entry->id" />
-                                            <x-form-actions>
-                                                <x-button size="sm">Withdraw</x-button>
-                                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-                                            </x-form-actions>
-                                        </form>
-                                    </x-dialog>
-                                @endcan
+                                @if ($entry->double_kept_by === null)
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        @can('keep-doubles')
+                                            <form method="POST" action="{{ route('wh.doubles.keep', [], false) }}">
+                                                @csrf
+                                                <input type="hidden" name="entry_ids[]" value="{{ $entry->id }}">
+                                                <x-button variant="secondary" size="sm">Accept</x-button>
+                                            </form>
+                                            @if (in_array($entry->worker_contact_id, $answering, true) && (! isset($questions[$entry->id]) || $questions[$entry->id]->answered_at !== null))
+                                                <x-workhours::ask-about-entry :entry="$entry" :again="isset($questions[$entry->id])" />
+                                            @endif
+                                        @endcan
+                                        {{-- Nobody can log in to answer for this person, so an officer settles the line. --}}
+                                        @if (! in_array($entry->worker_contact_id, $answering, true))
+                                            @can('correct-wh-entry', $entry)
+                                                <x-workhours::correct-entry :entry="$entry" />
+                                            @endcan
+                                            @can('withdraw-entry', $entry)
+                                                <x-workhours::withdraw-entry :entry="$entry" :back="$back" />
+                                            @endcan
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                         </tr>
                     @endforeach
@@ -82,7 +93,7 @@
                     @foreach ($group['entries'] as $entry)
                         <input type="hidden" name="entry_ids[]" value="{{ $entry->id }}">
                     @endforeach
-                    <x-button variant="secondary" size="sm">Keep all</x-button>
+                    <x-button variant="secondary" size="sm">Accept all</x-button>
                 </form>
             @endcan
         </x-card>

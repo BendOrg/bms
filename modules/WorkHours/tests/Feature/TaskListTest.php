@@ -58,6 +58,7 @@ it('gives each work-hours ability to exactly the starter groups the map names, a
         'view-exemptions' => ['finance-team', 'admin-team', 'auditors'],
         'manage-paper-sheets' => ['finance-team', 'bookkeepers', 'admin-team'],
         'withdraw-any-entry' => ['finance-team', 'admin-team'],
+        'keep-doubles' => ['finance-team', 'bookkeepers', 'admin-team'],
         'review-tasks' => ['finance-team', 'admin-team'],
     ];
 

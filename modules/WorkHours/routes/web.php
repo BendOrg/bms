@@ -6,6 +6,7 @@ use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
 use Modules\WorkHours\Http\Controllers\DoublesController;
 use Modules\WorkHours\Http\Controllers\EntryMoveController;
 use Modules\WorkHours\Http\Controllers\EntryMoveFormController;
+use Modules\WorkHours\Http\Controllers\EntryQuestionController;
 use Modules\WorkHours\Http\Controllers\EntryWithdrawController;
 use Modules\WorkHours\Http\Controllers\ExemptionController;
 use Modules\WorkHours\Http\Controllers\HouseholdTasksController;
@@ -28,6 +29,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/record', [RecordController::class, 'store'])->name('wh.record.store');
     Route::get('/work-hours/record/people', [RecordController::class, 'people'])->name('wh.record.people');
     Route::post('/work-hours/entries/{entry}/withdraw', EntryWithdrawController::class)->name('wh.entries.withdraw');
+    Route::post('/work-hours/entries/{entry}/ask', [EntryQuestionController::class, 'ask'])->whereNumber('entry')->name('wh.entries.ask');
+    Route::post('/work-hours/entries/{entry}/confirm', [EntryQuestionController::class, 'confirm'])->whereNumber('entry')->name('wh.entries.confirm');
+    Route::post('/work-hours/entries/{entry}/correct', [EntryQuestionController::class, 'correct'])->whereNumber('entry')->name('wh.entries.correct');
     Route::get('/work-hours/tasks', [TaskListController::class, 'index'])->name('wh.tasks.index');
     Route::post('/work-hours/projects', [ProjectController::class, 'store'])->name('wh.projects.store');
     Route::post('/work-hours/projects/{project}/complete', [ProjectController::class, 'complete'])->name('wh.projects.complete');

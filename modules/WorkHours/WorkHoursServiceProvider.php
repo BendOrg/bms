@@ -77,7 +77,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             'manage-wh-member-tasks' => StarterGroups::TAKING_PART,
             'view-wh-periods' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN, StarterGroups::AUDITORS],
             'view-wh-households' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
-            'keep-doubles' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
+            'keep-doubles' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN],
             'bill-wh-periods' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
             'manage-wh-org-deals' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
             'view-wh-reports' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN, StarterGroups::AUDITORS],

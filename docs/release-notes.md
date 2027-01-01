@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Possible doubles: accept a line or ask about it (#452)
+
+Officers accept single lines, or ask the person who did the work, instead of withdrawing another person's entry. The release adds a table and changes no entry. A new site lets the Finance Team, the Bookkeepers and the Admin Team do this. On a site that already exists a system admin ticks "Settle possible doubles" for the Admin Team on the *Access groups* page. On staging the question's email reaches only the addresses in `BMS_STAGING_MAIL_TO`; the question shows on *My hours* either way.
+
 ## Exemptions only for people who live here or own a lot (#452)
 
 An exemption now needs at least one day on which the person lived on a lot or owned one. Exemptions already recorded for somebody who had left stay on the list and change nobody's hours; withdraw them with a reason.

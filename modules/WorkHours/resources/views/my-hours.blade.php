@@ -40,6 +40,8 @@
         </nav>
     @endunless
 
+        <x-workhours::questions :questions="$questions" :back="$thisPage" />
+
         <x-workhours::billed-changed :billed="$billed" :lots="$billedLots" :totals="false" />
 
         <x-card tone="leaf" class="max-w-3xl">
@@ -128,6 +130,8 @@
                                     <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
                                 @elseif ($entry->task->isDeclined())
                                     <x-badge kind="warn">Task declined</x-badge> {{ $entry->task->note }}
+                                @elseif (in_array($entry->id, $inQuestion, true))
+                                    <x-badge kind="warn">In question</x-badge>
                                 @endif
                                 @if ($entry->credit_contact_id !== $person->id)
                                     <span class="block">for {{ $entry->creditTo->name }}</span>
