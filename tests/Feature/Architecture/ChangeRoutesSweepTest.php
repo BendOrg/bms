@@ -128,3 +128,36 @@ it('refuses every change to an Auditors member and to a log-in in no access grou
     expect($problems)->toBe([])
         ->and($walked)->toBeGreaterThan(70);
 })->with(['auditors', 'no access group']);
+
+it('opens every page for a system admin while a module is switched off, none with an error (#452)', function (string $off) {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
+    Mail::fake();
+    $actor = Contact::factory()->systemAdmin()->create(['details_confirmed_at' => now()]);
+    [$params] = sweepRecords($actor);
+    app(ModuleRegistry::class)->switchTo($off, false, 'Made-up: switched off for a test');
+
+    $opened = [];
+    $problems = [];
+    foreach (Route::getRoutes() as $route) {
+        if (! in_array('GET', $route->methods(), true)) {
+            continue;
+        }
+        $uri = $route->uri();
+        // A page without a record of its own in the sweep (a token, a file's path) cannot be opened here.
+        preg_match_all('/\{(\w+)\??\}/', $uri, $names);
+        $values = $params + ['key' => str_starts_with($uri, 'modules/') ? $off : array_key_last(app(PolicyRegistry::class)->all())];
+        if (array_diff($names[1], array_keys($values)) !== []) {
+            continue;
+        }
+        $path = '/'.ltrim((string) preg_replace_callback('/\{(\w+)\??\}/', fn ($m) => (string) $values[$m[1]], $uri), '/');
+        $response = $this->actingAs($actor)->get($path);
+        $opened[$uri] = $response->getStatusCode();
+        if ($response->getStatusCode() >= 500) {
+            $problems[] = "{$path}: ".($response->exception?->getMessage() ?? $response->getStatusCode());
+        }
+    }
+
+    expect($problems)->toBe([])
+        ->and($opened['register'] ?? null)->toBe(200)
+        ->and($opened['work-hours'] ?? null)->toBe(404);
+})->with(['workhours']);
