@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Occupancy\LotOverview;
@@ -22,7 +23,7 @@ class OverviewController extends Controller
     {
         if (! Gate::allows('view-register')) {
             // A neighbour's own lots are on My details (#474).
-            $request->session()->reflash();
+            Session::reflash();
 
             return redirect()->route('register.me');
         }

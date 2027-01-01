@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Session;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
@@ -100,7 +101,7 @@ class RecordController extends Controller
         $picked = old('task_id') === 'new' && old('project_id') ? 'new:'.old('project_id') : (string) old('task_id', '');
         $picked = $taskValues[$picked] ?? $picked;
         // "Record hours" beside a task brings it along (#470). One that takes no hours is not on the list, so nothing is picked.
-        if (! $request->session()->hasOldInput() && isset($taskSteps[$request->integer('task')])) {
+        if (! Session::hasOldInput() && isset($taskSteps[$request->integer('task')])) {
             $picked = $taskValues[$request->integer('task')];
         }
 

@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Modules\Register\Models\Household;
@@ -30,7 +31,7 @@ class LotController extends Controller
         // Whoever does not see the register finds their own lots on My details (#474). The browser keeps a #stay-12
         // of the address, as the one followed here names none; the message of a save goes along.
         if (Gate::denies('view-register')) {
-            $request->session()->reflash();
+            Session::reflash();
 
             return redirect()->route('register.me');
         }
