@@ -85,60 +85,25 @@
             </x-card>
         @endif
 
+        {{-- A home whose lot has its own section below is not repeated here. --}}
+        @if ($homesApart->isNotEmpty() || $lots === [])
         <x-card tone="amber">
             <x-section-heading tone="orange">{{ $isSelf ? 'Where you live' : 'Where '.$person->name.' lives' }}</x-section-heading>
-            @if ($recordsStays)
-                <div class="mt-3 flex flex-wrap gap-2">
-                    <x-dialog id="record-stay" title="Staying at another house for a while?" trigger="Record a stay" button>
-                        <form method="POST" action="{{ route('register.me.stays.store', [], false) }}" class="flex flex-col gap-3">
-                            @csrf
-                            <input type="hidden" name="dialog" value="record-stay">
-                            <x-help>As a visitor, a house-sitter or something else. Your own home is not changed here. Whoever keeps the register sees each stay recorded here. To see that lot's page, ask its owner or whoever keeps the register to record your stay.</x-help>
-                            <x-field type="select" label="Which house?" name="household_id" required full :returned="old('dialog') === 'record-stay'">
-                                <option value="">Choose a house</option>
-                                @foreach ($stayHouseholds as $household)
-                                    <option value="{{ $household->id }}" @selected(old('dialog') === 'record-stay' && (int) old('household_id') === $household->id)>Lot {{ $household->lot->lot_no }}, {{ $household->label }}</option>
-                                @endforeach
-                            </x-field>
-                            <x-field type="select" label="How are you staying?" name="role" required full :returned="old('dialog') === 'record-stay'">
-                                @foreach ($stayRoles as $role => $roleLabel)
-                                    <option value="{{ $role }}" @selected((old('dialog') === 'record-stay' ? old('role') : 'house_sitter') === $role)>{{ $roleLabel }}</option>
-                                @endforeach
-                            </x-field>
-                            <x-field type="date" label="Until about" name="expected_until" required full :returned="old('dialog') === 'record-stay'" />
-                            <x-form-actions>
-                                <x-button size="sm">Record my stay</x-button>
-                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-                            </x-form-actions>
-                        </form>
-                    </x-dialog>
-                </div>
-            @endif
             <ul class="my-3 flex flex-col gap-2">
-                @forelse ($homes as $home)
+                @forelse ($homesApart as $home)
                     <li>
                         @if ($seesRegister)<a href="{{ route('register.lots.show', $home['occupancy']->household->lot_id, false) }}">Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</a>@else<b>Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</b>@endif:
                         {{ $home['occupancy']->roleLabel() }}
                         @pageSlot('register.me.home', ['occupancy' => $home['record']])
                         @if ($home['occupancy']->expected_until)<x-help as="span" class="block">Staying until about @date($home['occupancy']->expected_until)</x-help>@endif
-                        @if ($recordsStays && $stays->contains('id', $home['occupancy']->id))
-                            <form method="POST" action="{{ route('register.me.stays.leave', $home['occupancy']->id, false) }}" class="mt-1">
-                                @csrf
-                                <x-button variant="secondary" size="sm">I've left</x-button>
-                            </form>
-                        @endif
+                        @includeWhen($recordsStays && $stays->contains('id', $home['occupancy']->id), 'register::me._leave', ['stay' => $home['occupancy']])
                     </li>
                 @empty
                     <li class="text-muted">Not linked to a house yet.</li>
                 @endforelse
             </ul>
-            @if ($isSelf)
-                <x-help class="mb-3">If this is not right, ask whoever keeps the register, in person or by email. Changing how you live in your own home is their job.</x-help>
-            @else
-                <x-help class="mb-3">If this is not right, ask whoever keeps the register, in person or by email. They change where {{ $person->first_name }} lives.</x-help>
-            @endif
-
         </x-card>
+        @endif
         </div>
     </div>
 
@@ -147,9 +112,49 @@
         <section id="lot-{{ $own['lot']->id }}" class="mt-8">
             <x-section-heading tone="teal">Lot {{ $own['lot']->lot_no }}</x-section-heading>
             <x-help class="mb-3">@if ($own['livesOn'] && $own['owns']) You live here and own this lot. @elseif ($own['livesOn']) You live here. @elseif ($own['owns']) You own this lot. @elseif ($own['staysAt']) You are staying here. @endif</x-help>
+            @foreach ($own['endableStays'] as $stay)
+                <div class="mb-3">
+                    <x-help>Staying until about @date($stay->expected_until)</x-help>
+                    @includeWhen($recordsStays, 'register::me._leave', ['stay' => $stay])
+                </div>
+            @endforeach
             @include('register::lots._body', [...$own, 'level' => 3])
         </section>
     @endforeach
+
+    {{-- What goes for all of the person's homes together. --}}
+    <div class="mt-4 flex flex-col items-start gap-2">
+        @if ($recordsStays)
+            <x-dialog id="record-stay" title="Staying at another house for a while?" trigger="Record a stay" button>
+                <form method="POST" action="{{ route('register.me.stays.store', [], false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="record-stay">
+                    <x-help>As a visitor, a house-sitter or something else. Your own home is not changed here. Whoever keeps the register sees each stay recorded here. To see that lot's page, ask its owner or whoever keeps the register to record your stay.</x-help>
+                    <x-field type="select" label="Which house?" name="household_id" required full :returned="old('dialog') === 'record-stay'">
+                        <option value="">Choose a house</option>
+                        @foreach ($stayHouseholds as $household)
+                            <option value="{{ $household->id }}" @selected(old('dialog') === 'record-stay' && (int) old('household_id') === $household->id)>Lot {{ $household->lot->lot_no }}, {{ $household->label }}</option>
+                        @endforeach
+                    </x-field>
+                    <x-field type="select" label="How are you staying?" name="role" required full :returned="old('dialog') === 'record-stay'">
+                        @foreach ($stayRoles as $role => $roleLabel)
+                            <option value="{{ $role }}" @selected((old('dialog') === 'record-stay' ? old('role') : 'house_sitter') === $role)>{{ $roleLabel }}</option>
+                        @endforeach
+                    </x-field>
+                    <x-field type="date" label="Until about" name="expected_until" required full :returned="old('dialog') === 'record-stay'" />
+                    <x-form-actions>
+                        <x-button size="sm">Record my stay</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        @endif
+        @if ($isSelf)
+            <x-help>If something about your home or lot is not right, ask whoever keeps the register, in person or by email.</x-help>
+        @else
+            <x-help>If this is not right, ask whoever keeps the register, in person or by email. They change where {{ $person->first_name }} lives.</x-help>
+        @endif
+    </div>
 
     {{-- Two-step log-in is for the person themself; a carer never sets it up for someone else. --}}
     @if ($isSelf)

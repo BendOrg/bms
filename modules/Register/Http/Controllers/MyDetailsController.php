@@ -53,6 +53,10 @@ class MyDetailsController extends Controller
             ->with('household.lot')->orderBy('moved_in')->orderBy('id')->get()
             ->map(fn (Occupancy $o) => ['occupancy' => $o, 'record' => RegisterReader::stayOf($o)]);
 
+        $stays = $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, OwnStays::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect();
+        $lots = $isSelf && ! $welcome ? $this->lots($person, $homes->pluck('occupancy'), $stays, $lotPage, $where) : [];
+        $lotsShown = array_map(fn (array $own): int => $own['lot']->id, $lots);
+
         return view($welcome ? 'register::me.welcome' : 'register::me.show', [
             'person' => $person,
             'isSelf' => $isSelf,
@@ -61,11 +65,13 @@ class MyDetailsController extends Controller
             'recordsStays' => $isSelf && ! $readOnly && ! $viewer->isLeavingUser(),
             'emailEditable' => $this->emailEditable($person),
             'email' => $person->email,
-            'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, OwnStays::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),
+            'stays' => $stays,
             'stayRoles' => Occupancy::roleChoices(OwnStays::ROLES),
             'stayHouseholds' => $isSelf ? $this->stayHouseholds($person, $today) : collect(),
             'homes' => $homes,
-            'lots' => $isSelf && ! $welcome ? $this->lots($person, $homes->pluck('occupancy'), $lotPage, $where) : [],
+            'lots' => $lots,
+            // The homes no lot section shows: a stay one recorded oneself, say, which does not open that lot (#180).
+            'homesApart' => $homes->reject(fn ($h) => in_array($h['occupancy']->household->lot_id, $lotsShown, true))->values(),
             'seesRegister' => Gate::forUser($viewer)->allows('view-register'),
             'homeText' => $this->homeText($person),
             // A leaving user sees no group.
@@ -98,9 +104,10 @@ class MyDetailsController extends Controller
      * own several, or live on one and own another. Whoever sees the register has the lot pages for it.
      *
      * @param  Collection<int, Occupancy>  $homes
+     * @param  Collection<int, Occupancy>  $endable  the stays the person may end themselves
      * @return list<array<string, mixed>>
      */
-    private function lots(Contact $person, Collection $homes, LotPage $page, WhoLivesWhere $where): array
+    private function lots(Contact $person, Collection $homes, Collection $endable, LotPage $page, WhoLivesWhere $where): array
     {
         if ($person->isLeavingUser() || Gate::forUser($person)->allows('view-register')) {
             return [];
@@ -116,7 +123,8 @@ class MyDetailsController extends Controller
                 fn (Lot $a, Lot $b) => in_array($b->id, $livedOn, true) <=> in_array($a->id, $livedOn, true),
                 fn (Lot $a, Lot $b) => strnatcmp((string) $a->lot_no, (string) $b->lot_no),
             ])
-            ->map(fn (Lot $lot) => [...$page->data($lot, $person), 'livesOn' => in_array($lot->id, $livedOn, true), 'staysAt' => in_array($lot->id, $stayedAt, true), 'owns' => in_array($lot->id, $owned, true)])
+            ->map(fn (Lot $lot) => [...$page->data($lot, $person), 'livesOn' => in_array($lot->id, $livedOn, true), 'staysAt' => in_array($lot->id, $stayedAt, true), 'owns' => in_array($lot->id, $owned, true),
+                'endableStays' => $endable->where('household.lot_id', $lot->id)])
             ->values()->all();
     }
 

@@ -100,7 +100,7 @@ it('My details shows no work-hours notice or wording while off', function () {
     rwwhoWorkHoursOff();
 
     $this->get('/me')->assertOk()
-        ->assertSee('Where you live')
+        ->assertSee('You live here.')
         ->assertDontSee('Work-hours roles')
         ->assertDontSee('owes work hours')
         ->assertDontSee('owe work hours');
