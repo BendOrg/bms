@@ -253,6 +253,8 @@ it('gives the Auditor 403 on every POST, even as a convenor', function () {
         ["/work-hours/tasks/{$task->id}/approve", []],
         ["/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up']],
         ["/work-hours/tasks/{$task->id}/close", []],
+        ["/work-hours/tasks/{$task->id}/reopen", []],
+        ["/work-hours/projects/{$project->id}/reopen", []],
     ] as [$url, $data]) {
         $this->actingAs($auditor)->post($url, $data)->assertForbidden();
     }
@@ -260,7 +262,7 @@ it('gives the Auditor 403 on every POST, even as a convenor', function () {
     expect(Task::query()->count())->toBe(1)->and(Project::query()->count())->toBe(1);
 });
 
-it('offers a convenor no button to complete a project here: nothing brings one back (#443)', function () {
+it('offers a convenor no button to complete a project here, only on the group\'s own page (#443)', function () {
     $group = Group::factory()->create();
     $convenor = GroupsFixture::convenor($group);
     Project::factory()->create(['group_id' => $group->id, 'name' => 'Reed beds']);

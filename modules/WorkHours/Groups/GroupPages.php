@@ -43,4 +43,13 @@ final class GroupPages
             ? route('groups.show', $groupId, false).'#'.$groupAnchor
             : route('wh.tasks.index', [], false).'#'.$listAnchor;
     }
+
+    /** Back to "Closed tasks and projects" after reopening something there, with the group and words it was filtered by (#452). */
+    public static function closedWork(Request $request): string
+    {
+        return route('wh.tasks.closed', array_filter([
+            'group' => $request->integer('group'),
+            'q' => $request->string('q')->toString(),
+        ]), false);
+    }
 }

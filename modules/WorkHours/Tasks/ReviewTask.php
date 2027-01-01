@@ -13,7 +13,7 @@ use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
 
 /**
- * A convenor's steps on a task: approve, decline with a note, or close; and putting a declined task back. Each is an
+ * A convenor's steps on a task: approve, decline with a note, close or reopen; and putting a declined task back. Each is an
  * audited change of state on the task (the rule 10 ruling).
  */
 class ReviewTask
@@ -108,6 +108,29 @@ class ReviewTask
         $task->status = TaskStatus::Closed;
         $task->closed_by = $by->id;
         $task->closed_at = now();
+        $task->save();
+    }
+
+    /**
+     * Puts a closed task back on the list (#452), so hours can be recorded on it again. Its hours counted all along,
+     * so no bill stands in the way.
+     */
+    public function reopen(Contact $by, Task $task): void
+    {
+        $this->mayManage($by, $task);
+        if ($task->status !== TaskStatus::Closed || $task->getAttribute('withdrawn_at') !== null) {
+            throw ValidationException::withMessages(['task' => 'Only a closed task can be reopened.']);
+        }
+        if ($task->project->completed_at !== null || $task->project->withdrawn_at !== null) {
+            throw ValidationException::withMessages(['task' => 'The task\'s project is completed. Reopen the project first.']);
+        }
+        if ($task->project->group->withdrawn_at !== null) {
+            throw ValidationException::withMessages(['task' => 'The task\'s group is withdrawn, so it takes no open tasks.']);
+        }
+
+        $task->status = TaskStatus::Listed;
+        $task->closed_by = null;
+        $task->closed_at = null;
         $task->save();
     }
 

@@ -5,8 +5,9 @@
 
     <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors (or, with none, its members) are told so they can look at it. @canany(['record-own-hours', 'record-for-others']) <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a>@endcanany</x-help>
 
-    @if ($projectGroups->isNotEmpty())
+    @if ($managed->isNotEmpty())
         <div class="mb-4 flex flex-wrap gap-2">
+            @if ($projectGroups->isNotEmpty())
             <x-dialog id="add-project" title="Add a project" trigger="Add a project" button>
                 <form method="POST" action="{{ route('wh.projects.store', [], false) }}" class="flex flex-col gap-3">
                     @csrf
@@ -23,6 +24,8 @@
                     </x-form-actions>
                 </form>
             </x-dialog>
+            @endif
+            <x-button variant="secondary" size="sm" :href="route('wh.tasks.closed', [], false)">Closed tasks and projects</x-button>
         </div>
     @endif
 

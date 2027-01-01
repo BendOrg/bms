@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\WorkHours\Http\Controllers\BoardController;
+use Modules\WorkHours\Http\Controllers\ClosedWorkController;
 use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
 use Modules\WorkHours\Http\Controllers\DoublesController;
 use Modules\WorkHours\Http\Controllers\EntryMoveController;
@@ -33,14 +34,17 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/entries/{entry}/confirm', [EntryQuestionController::class, 'confirm'])->whereNumber('entry')->name('wh.entries.confirm');
     Route::post('/work-hours/entries/{entry}/correct', [EntryQuestionController::class, 'correct'])->whereNumber('entry')->name('wh.entries.correct');
     Route::get('/work-hours/tasks', [TaskListController::class, 'index'])->name('wh.tasks.index');
+    Route::get('/work-hours/tasks/closed', ClosedWorkController::class)->name('wh.tasks.closed');
     Route::post('/work-hours/projects', [ProjectController::class, 'store'])->name('wh.projects.store');
     Route::post('/work-hours/projects/{project}/complete', [ProjectController::class, 'complete'])->name('wh.projects.complete');
+    Route::post('/work-hours/projects/{project}/reopen', [ProjectController::class, 'reopen'])->name('wh.projects.reopen');
     Route::post('/work-hours/projects/{project}/rename', [ProjectController::class, 'rename'])->name('wh.projects.rename');
     Route::post('/work-hours/projects/{project}/tasks', [TaskListController::class, 'store'])->name('wh.projects.tasks.store');
     Route::post('/work-hours/tasks/{task}/approve', [TaskListController::class, 'approve'])->name('wh.tasks.approve');
     Route::post('/work-hours/tasks/{task}/decline', [TaskListController::class, 'decline'])->name('wh.tasks.decline');
     Route::post('/work-hours/tasks/{task}/reinstate', [TaskListController::class, 'reinstate'])->name('wh.tasks.reinstate');
     Route::post('/work-hours/tasks/{task}/close', [TaskListController::class, 'close'])->name('wh.tasks.close');
+    Route::post('/work-hours/tasks/{task}/reopen', [TaskListController::class, 'reopen'])->name('wh.tasks.reopen');
     Route::get('/work-hours/exemptions', [ExemptionController::class, 'index'])->name('wh.exemptions.index');
     Route::post('/work-hours/exemptions', [ExemptionController::class, 'store'])->name('wh.exemptions.store');
     Route::post('/work-hours/exemptions/{exemption}/withdraw', [ExemptionController::class, 'withdraw'])->name('wh.exemptions.withdraw');

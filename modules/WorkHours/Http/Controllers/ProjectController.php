@@ -50,7 +50,26 @@ class ProjectController extends Controller
             $project->save();
         }
 
-        return redirect()->to(GroupPages::wayBack($request, $project->group_id, 'projects', "group-{$project->group_id}"))->with('status', 'The project is completed and leaves the lists. Its hours still count.');
+        return redirect()->to(GroupPages::wayBack($request, $project->group_id, 'projects', "group-{$project->group_id}"))->with('status', 'The project is completed and leaves the lists. Its hours still count, and "Closed tasks and projects" can reopen it.');
+    }
+
+    /** Puts a completed project back on the lists, with the tasks that were open when it was completed (#452). */
+    public function reopen(Request $request, Project $project): RedirectResponse
+    {
+        Gate::authorize('manage-group-tasks', $project->group);
+
+        if ($project->completed_at === null || $project->withdrawn_at !== null) {
+            throw ValidationException::withMessages(['project' => 'Only a completed project can be reopened.']);
+        }
+        if ($project->group->withdrawn_at !== null) {
+            throw ValidationException::withMessages(['project' => 'The project\'s group is withdrawn, so it takes no open projects.']);
+        }
+
+        $project->completed_at = null;
+        $project->completed_by = null;
+        $project->save();
+
+        return redirect()->to(GroupPages::closedWork($request))->with('status', "The project \"{$project->name}\" is open again, in {$project->group->label()}.");
     }
 
     /** A project's name may change by an audited save, in any period: the owner's ruling of 2026-12-21 (#417). */

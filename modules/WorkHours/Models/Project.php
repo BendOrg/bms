@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
 use Modules\WorkHours\Database\Factories\ProjectFactory;
 use Modules\WorkHours\WorkHoursServiceProvider;
@@ -48,6 +49,12 @@ class Project extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);
+    }
+
+    /** @return BelongsTo<Contact, $this> */
+    public function completedBy(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'completed_by');
     }
 
     public function tasks(): HasMany

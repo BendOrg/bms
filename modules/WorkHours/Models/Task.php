@@ -62,6 +62,12 @@ class Task extends Model
         return $this->belongsTo(Contact::class, 'added_by');
     }
 
+    /** @return BelongsTo<Contact, $this> */
+    public function closedBy(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'closed_by');
+    }
+
     public function entries(): HasMany
     {
         return $this->hasMany(Entry::class);

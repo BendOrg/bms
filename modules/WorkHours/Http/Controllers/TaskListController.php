@@ -98,7 +98,18 @@ class TaskListController extends Controller
 
     public function close(Request $request, Task $task, ReviewTask $review): View|RedirectResponse
     {
-        return $this->step($request, $task, fn () => $review->close($request->user(), $task), 'The task is closed.');
+        return $this->step($request, $task, fn () => $review->close($request->user(), $task), 'The task is closed. Its hours still count, and "Closed tasks and projects" can reopen it.');
+    }
+
+    public function reopen(Request $request, Task $task, ReviewTask $review): View|RedirectResponse
+    {
+        if ($request->input('back') === 'closed') {
+            $review->reopen($request->user(), $task);
+
+            return redirect()->to(GroupPages::closedWork($request))->with('status', "The task \"{$task->name}\" is open again, in {$task->project->group->label()} › {$task->project->name}.");
+        }
+
+        return $this->step($request, $task, fn () => $review->reopen($request->user(), $task), 'The task is open again.');
     }
 
     /**
