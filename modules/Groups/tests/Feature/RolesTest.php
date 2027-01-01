@@ -93,11 +93,6 @@ it('accepts a waiting request to join when the role is given, so the role never 
         ->and($membership->accepted_at)->not->toBeNull()
         ->and(app(Groups::class)->isMember($sam->id, $orchard))->toBeTrue()
         ->and(app(Groups::class)->convenes($sam->id, $orchard))->toBeTrue();
-
-    // Nobody answers their own request by giving themselves a role.
-    $own = GroupMembership::factory()->create(['contact_id' => $officer->id, 'group_id' => GroupsFixture::team('Bees', GroupsFixture::focusGroup('Water'))->id, 'state' => 'requested']);
-    expect(rlRefusal(fn () => app(Roles::class)->give($officer, $own->group, Role::Convenor, $officer)))->toBe(['membership' => 'You cannot accept your own request. Someone else who manages the group\'s members can, or a system admin.'])
-        ->and($own->fresh()->state)->toBe(MembershipState::Requested);
 });
 
 it('makes a representative a member of the group they speak for, from the same day (#456)', function () {

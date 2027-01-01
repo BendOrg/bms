@@ -3,27 +3,12 @@
 @section('content')
     <x-page-heading>Task lists</x-page-heading>
 
-    <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors (or, with none, its members) are told so they can look at it. @canany(['record-own-hours', 'record-for-others']) <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a>@endcanany</x-help>
+    <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Join any group you like: its members record hours on its tasks and start projects, and nobody has to approve that. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors (or, with none, its members) are told so they can look at it. @canany(['record-own-hours', 'record-for-others']) <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a>@endcanany</x-help>
 
     @if ($managed->isNotEmpty())
         <div class="mb-4 flex flex-wrap gap-2">
             @if ($projectGroups->isNotEmpty())
-            <x-dialog id="add-project" title="Add a project" trigger="Add a project" button>
-                <form method="POST" action="{{ route('wh.projects.store', [], false) }}" class="flex flex-col gap-3">
-                    @csrf
-                    <input type="hidden" name="dialog" value="add-project">
-                    <x-field type="select" name="group_id" label="Group" required full :returned="old('dialog') === 'add-project'">
-                        @foreach ($projectGroups as $group)
-                            <option value="{{ $group->id }}" @selected(old('dialog') === 'add-project' && (string) old('group_id') === (string) $group->id)>{{ $group->label() }}</option>
-                        @endforeach
-                    </x-field>
-                    <x-field name="name" label="New project" required maxlength="120" full :returned="old('dialog') === 'add-project'" />
-                    <x-form-actions>
-                        <x-button size="sm">Add the project</x-button>
-                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-                    </x-form-actions>
-                </form>
-            </x-dialog>
+                @include('workhours::tasks._add-project')
             @endif
             <x-button variant="secondary" size="sm" :href="route('wh.tasks.closed', [], false)">Closed tasks and projects</x-button>
         </div>
@@ -58,6 +43,9 @@
                     <span class="font-semibold">{{ $part['own'] ? 'On the group itself' : $part['group']->name }}</span>
                     <span class="text-muted text-sm">{{ trans_choice(':count project|:count projects', $part['projects']->count()) }}, {{ trans_choice(':count open task|:count open tasks', $part['taskCount']) }}</span>
                 </x-slot:summary>
+                @if ($join !== null && ! isset($join['memberships'][$part['group']->id]) && ! $part['group']->isCommittee())
+                    <div class="mb-3 text-sm">@include('groups::partials.join', ['group' => $part['group']])</div>
+                @endif
                 @foreach ($part['projects'] as $project)
                     <x-card class="mb-4" padding="sm" id="project-{{ $project->id }}">
                         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">

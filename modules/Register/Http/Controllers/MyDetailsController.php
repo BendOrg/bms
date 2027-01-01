@@ -66,7 +66,7 @@ class MyDetailsController extends Controller
             'showGroups' => ! $viewer->isLeavingUser(),
             'groups' => $groups->current(),
             'memberOf' => GroupMemberships::groupIds($person),
-            'waiting' => GroupMemberships::waiting($person),
+            'memberships' => GroupMemberships::byGroup($person),
             'roleGroups' => GroupMemberships::roleGroupIds($person),
             // A leaving user cannot open the people they looked after, so they are not listed.
             'looksAfter' => $isSelf && ! $viewer->isLeavingUser() ? $person->caredFor() : collect(),

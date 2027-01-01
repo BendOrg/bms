@@ -16,10 +16,9 @@ const GROUPS_STARTER_TICKS = [
     'manage-group-roles' => ['finance-team', 'admin-team'],
     'manage-any-group-members' => ['finance-team', 'admin-team'],
     'manage-convened-group-members' => ['finance-team', 'admin-team', 'bookkeepers', 'convenors', 'residents', 'house-sitters'],
-    'receive-join-request-emails' => ['finance-team', 'admin-team'],
 ];
 
-it('declares the seven abilities with their starter ticks', function () {
+it('declares the six abilities with their starter ticks', function () {
     $registry = app(AbilityRegistry::class);
     foreach (GROUPS_STARTER_TICKS as $key => $groups) {
         expect($registry->get($key)?->module)->toBe('groups', $key)
@@ -44,8 +43,7 @@ it('makes the changing abilities require the view abilities of their pages', fun
         // The groups pages, not every group's members, which would show them to every resident (design, "Who may do what").
         ->and($registry->get('manage-convened-group-members')->requires)->toBe(['view-groups'])
         ->and($registry->get('manage-convened-group-members')->changes)->toBeTrue()
-        ->and($registry->get('view-group-members')->changes)->toBeFalse()
-        ->and($registry->get('receive-join-request-emails')->changes)->toBeFalse();
+        ->and($registry->get('view-group-members')->changes)->toBeFalse();
 });
 
 it('holds no changing ability for the Auditors', function () {

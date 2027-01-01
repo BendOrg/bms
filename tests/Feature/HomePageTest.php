@@ -68,12 +68,6 @@ it('stays under the query ceiling for a viewer who sees every line', function ()
     RemovalFixture::request(RemovalFixture::person('a@example.test'), RemovalRequest::ASKED);
     RemovalFixture::request(RemovalFixture::person('b@example.test'), RemovalRequest::ASKED);
 
-    // Join requests in three groups.
-    foreach ([$land, $focus[1], $groups[8]] as $group) {
-        app(Memberships::class)->ask(GroupsFixture::resident(), $group);
-        app(Memberships::class)->ask(GroupsFixture::resident(), $group);
-    }
-
     // Three final accounts open.
     foreach (range(1, 3) as $n) {
         $occupancy = Occupancy::factory()->create([
@@ -114,7 +108,6 @@ it('stays under the query ceiling for a viewer who sees every line', function ()
     $this->actingAs($viewer)->get('/')->assertOk()
         ->assertSeeHtmlInOrder(['Policy drafts to review', '>2<'])
         ->assertSeeHtmlInOrder(['Removal requests to prepare or confirm', '>2<'])
-        ->assertSeeHtmlInOrder(['Land · join requests', '>2<'])
         ->assertSeeHtmlInOrder(['Final accounts to mark done', '>3<'])
         ->assertSeeHtmlInOrder(['Land · tasks to approve', '>4<'])
         ->assertSeeHtmlInOrder(['Paper sheets to enter', '>3<'])
@@ -135,14 +128,10 @@ it('shows a hand-set leaving user their hours and My details, and nothing their 
         'contact_id' => $pat->id, 'household_id' => Household::factory()->create(['lot_id' => Lot::factory()->create()->id])->id,
         'role' => 'tenant', 'moved_in' => '2020-01-01',
     ]);
-    app(Memberships::class)->ask(GroupsFixture::resident(), $land);
-    app(Memberships::class)->ask($pat, GroupsFixture::focusGroup('Social'));
     Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $land->id])->id, 'approved_by' => null, 'approved_at' => null]);
 
     $this->actingAs($pat)->get('/')->assertOk()
-        ->assertSee('Land · join requests')
-        ->assertSee('Land · tasks to approve')
-        ->assertSee('Your request to join Social is waiting.');
+        ->assertSee('Land · tasks to approve');
 
     // A system admin sets the log-in to Leaving user by hand: the memberships and access groups stay.
     $pat->login = LoginKind::LeavingUser;
@@ -152,9 +141,7 @@ it('shows a hand-set leaving user their hours and My details, and nothing their 
         ->assertSee('24 h left of 24 h')
         ->assertSee('My details')
         ->assertDontSee('For your groups and roles')
-        ->assertDontSee('join requests')
         ->assertDontSee('tasks to approve')
-        ->assertDontSee('Your request to join')
         ->assertSee('Nothing to do right now.');
 });
 

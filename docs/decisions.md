@@ -8,6 +8,9 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2027-01-01 | Anyone who takes part joins any focus group or team at once, and nobody approves it. Bend trusts its people: approval belongs to money and to what the Act asks for. The Coordination Committee is still joined by holding a seat. This replaces the 18 December line that convenors accept join requests, and the 1 January line about a system admin's own request. | #460, `modules/Groups/Members/Memberships.php` |
+| 2027-01-01 | A member (or their carer, or whoever manages the group's members) sets the day their membership started to any day in the past, because memberships of many years are entered again at go-live. The old membership is withdrawn and a new one takes its place, so both stay on record. | #460 |
+| 2027-01-01 | Any member of a group or team starts a project there without approval, also from Record time. This was the rule since #363; now every resident can become a member. | #460 |
 | 2027-01-01 | Whoever becomes the representative of a focus group or team also becomes a member of it, in the same step, unless they are one already. Ending the role leaves that membership. | #456 |
 | 2027-01-01 | Staging's data from the older import is converted in place, by a one-off command, instead of importing again: the groups, members and roles typed in for the review stay. For this alone a stored work-hours period may move to another policy version, and never on production. | #454 |
 | 2027-01-01 | A system admin may accept their own request to join a community group; the audit trail names them as the one who accepted it. Everyone else still needs someone else's answer, and nobody changes their own access groups. | #452, `modules/Groups/Members/Memberships.php` |

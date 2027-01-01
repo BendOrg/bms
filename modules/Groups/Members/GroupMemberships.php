@@ -4,6 +4,7 @@ namespace Modules\Groups\Members;
 
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Groups\Models\Group;
@@ -16,7 +17,6 @@ use Modules\Groups\Models\GroupRole;
  */
 class GroupMemberships
 {
-    /** From the container, with its notifier: accepting a request mails the person who asked. */
     public function __construct(private readonly Memberships $memberships) {}
 
     /**
@@ -43,14 +43,27 @@ class GroupMemberships
     }
 
     /**
-     * The groups the contact has asked to join and not heard about: group id => the request's id.
+     * The contact's memberships they have not left, by group id.
      *
-     * @return array<int, int>
+     * @return array<int, GroupMembership>
      */
-    public static function waiting(Contact $contact): array
+    public static function byGroup(Contact $contact): array
     {
-        return GroupMembership::open()->where('contact_id', $contact->id)->where('state', MembershipState::Requested->value)
-            ->orderBy('group_id')->pluck('id', 'group_id')->map(fn ($id) => (int) $id)->all();
+        return GroupMembership::open()->where('contact_id', $contact->id)->where('state', MembershipState::Current->value)
+            ->get()->keyBy('group_id')->all();
+    }
+
+    /**
+     * What a page with Join buttons needs about the user: the groups they are in, and those where a role keeps them
+     * from leaving. Null for who joins nothing: a leaving user, and the read-only auditor (#417, #460).
+     *
+     * @return array{memberships: array<int, GroupMembership>, roleGroups: list<int>}|null
+     */
+    public static function joining(?Contact $user): ?array
+    {
+        return $user !== null && Gate::forUser($user)->allows('edit-my-details') && ! $user->isLeavingUser() && $user->withdrawn_at === null
+            ? ['memberships' => self::byGroup($user), 'roleGroups' => self::roleGroupIds($user)]
+            : null;
     }
 
     /**
@@ -67,7 +80,7 @@ class GroupMemberships
 
     /**
      * Makes the groups the contact is in match the ticked ones, through Memberships: a new tick adds a current
-     * membership from today, accepted by $by, or accepts the request waiting for it; an untick ends the
+     * membership from today; an untick ends the
      * membership today, and the person's roles in that group with it (which Memberships leaves to someone who
      * may end roles). A group the contact stays in is left alone, so its roles stay. The committee is never a
      * tick: one is on it by holding a seat, so its memberships are left alone and a tick for it is ignored.
@@ -91,12 +104,7 @@ class GroupMemberships
 
             $held = $current->pluck('group_id')->all();
             foreach (array_diff($groupIds, $held) as $groupId) {
-                $waiting = $open->where('state', MembershipState::Requested)->firstWhere('group_id', $groupId);
-                if ($waiting !== null) {
-                    $memberships->accept($waiting, $by);
-                } else {
-                    $memberships->add($contact, Group::query()->findOrFail($groupId), $by);
-                }
+                $memberships->add($contact, Group::query()->findOrFail($groupId), $by);
             }
         }, 3);
     }

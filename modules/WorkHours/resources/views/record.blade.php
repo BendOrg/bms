@@ -19,9 +19,16 @@
         </x-flash>
     @endif
 
-    <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. The list shows the tasks of your own groups.</x-help>
+    <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. The list shows the tasks of your own groups. Work for a project that isn't there? Add the project first.</x-help>
     @if (! $forOthers && $groups->isEmpty())
-        <x-help class="mb-4 max-w-3xl">You are not a member of any group yet, so there is no task to record on. Ask to join a group on the <x-link href="{{ route('groups.index', [], false) }}">groups list</x-link>.</x-help>
+        @if ($inAGroup)
+            <x-help class="mb-4 max-w-3xl">Your groups have no project yet, so there is nothing to record on. Add one here, and then record your hours on it.</x-help>
+        @else
+            <x-help class="mb-4 max-w-3xl">You are not a member of any group yet, so there is no task to record on. Join one on the <x-link href="{{ route('groups.index', [], false) }}">groups list</x-link>: you're in at once.</x-help>
+        @endif
+    @endif
+    @if ($projectGroups->isNotEmpty())
+        <div class="mb-4">@include('workhours::tasks._add-project', ['back' => 'record'])</div>
     @endif
 
     <x-card tone="leaf">

@@ -158,13 +158,13 @@ class Groups
         return $editor->withdrawn_at === null && Gate::forUser($editor)->allows('manage-any-group-members');
     }
 
-    /** Whether the contact is a current member of the group today; a request waiting for a convenor is not. */
+    /** Whether the contact is a current member of the group today. */
     public function isMember(int $contactId, Group $group): bool
     {
         return GroupMembership::currentOn(BendDate::today())->where('contact_id', $contactId)->where('group_id', $group->id)->exists();
     }
 
-    /** Whether the contact was a current member of the group on the day; a request waiting for a convenor is not. */
+    /** Whether the contact was a current member of the group on the day. */
     public function isMemberOn(int $contactId, int $groupId, CarbonImmutable $day): bool
     {
         return GroupMembership::currentOn($day)->where('contact_id', $contactId)->where('group_id', $groupId)->exists();

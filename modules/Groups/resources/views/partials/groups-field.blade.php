@@ -20,6 +20,6 @@
                 <span class="text-muted">No groups are set up yet.</span>
             @endforelse
         </div>
-        <span class="text-muted">Unticking a group records that they left it. Ticking one they asked to join accepts their request.</span>
+        <span class="text-muted">Unticking a group records that they left it.</span>
     @endif
 </x-fieldset>

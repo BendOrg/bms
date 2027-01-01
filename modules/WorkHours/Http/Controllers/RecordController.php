@@ -99,6 +99,9 @@ class RecordController extends Controller
             'today' => $today,
             'earliest' => $window->earliest($today),
             'maxHours' => Format::hours($rules->maxHoursPerDay),
+            // In no group at all, or in groups with no project yet: the page says which, and what to do (#460).
+            'inAGroup' => $theirs !== [],
+            'projectGroups' => $groups->filter(fn (Group $group) => ! $group->isCommittee() && Gate::forUser($user)->allows('manage-group-tasks', $group))->values(),
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
             'person' => $person,

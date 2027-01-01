@@ -273,14 +273,14 @@ it('lets a person change their own address for service', function () {
     $this->get('/me')->assertOk()->assertSee('Address for service (optional)');
 });
 
-it('lets a carer ask to join a group for the person they look after, and nobody else', function () {
+it('lets a carer join a group for the person they look after, and nobody else', function () {
     $carer = editSelf();
     $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One']);
     $group = Group::factory()->create(['name' => 'Kids club']);
 
-    $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()->assertSee('Groups Little One is part of')->assertSee('Ask to join');
+    $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()->assertSee('Groups Little One is part of')->assertSee('action="'.route('groups.join', $group->id, false).'"', false);
     $this->post(route('groups.join', $group->id, false), ['person' => $child->id])->assertRedirect()->assertSessionHasNoErrors();
-    expect(GroupMembership::where('contact_id', $child->id)->where('state', 'requested')->exists())->toBeTrue();
+    expect(GroupMembership::where('contact_id', $child->id)->where('state', 'current')->exists())->toBeTrue();
 
     $this->actingAs(editSelf(attributes: ['email' => 'stranger@example.test']))->post(route('groups.join', $group->id, false), ['person' => $child->id])->assertForbidden();
 });

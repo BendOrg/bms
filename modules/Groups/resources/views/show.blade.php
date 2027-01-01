@@ -5,6 +5,10 @@
     <x-page-heading>{{ $group->label() }}</x-page-heading>
     <x-help class="mb-4">{{ $group->kindLabel() }}</x-help>
 
+    @if ($join !== null && ! $group->isCommittee())
+        <div class="mb-4 text-sm">@include('groups::partials.join', ['group' => $group])</div>
+    @endif
+
     {{-- Rename, move and withdraw are buttons, each form in a pop-up (#393). --}}
     @if ($canManageGroups)
         <div class="mb-2 flex flex-wrap gap-2">
@@ -79,7 +83,7 @@
     {{-- The committee's members are its role holders, listed in the card above (#387). --}}
     @if ($canSeeMembers && ! $group->isCommittee())
         <x-card class="mb-6 max-w-3xl">
-            @include('groups::partials.members', ['viewerId' => $viewerId, 'acceptsOwn' => $acceptsOwn, 'group' => $group, 'memberships' => $memberships, 'held' => $held, 'canManageMembers' => $canManageMembers, 'canManageRoles' => $canManageRoles, 'people' => $people, 'requests' => $requests, 'convenors' => $group->isCommittee() ? collect() : $others])
+            @include('groups::partials.members', ['group' => $group, 'memberships' => $memberships, 'held' => $held, 'canManageMembers' => $canManageMembers, 'canManageRoles' => $canManageRoles, 'people' => $people, 'convenors' => $group->isCommittee() ? collect() : $others])
         </x-card>
     @endif
 

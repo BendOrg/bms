@@ -1,5 +1,5 @@
 {{-- The teams under $head, on the groups list and on the group's own page (#457). $counts is null for someone who may not
-     see members, $join for someone who asks to join nothing. --}}
+     see members, $join for someone who joins nothing. --}}
 <x-table :label="'Teams of '.$head->name">
     <thead><tr><th>Team</th>@if ($counts !== null)<th>Members</th>@endif<th>Convenors and representatives</th>@if ($join !== null)<th>Join</th>@endif</tr></thead>
     <tbody>

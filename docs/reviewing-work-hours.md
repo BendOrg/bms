@@ -21,7 +21,7 @@ If you review as an officer, BMS also asks you to set up two-step log-in. You ne
 2. Look at your past hours. Are they what you remember recording in the old BMS?
 3. Record two hours of work. No task is open yet, so choose the group and the project, then "Something not on the list", and name the task. Then record another hour on the task you just added.
 4. Find out how many hours you still owe this period, under Work hours.
-5. Open Groups and ask to join one.
+5. Open Groups and join one. You're in at once. Then press "Change start day" and say since when you've really been in it.
 
 ## Things to try as an officer
 

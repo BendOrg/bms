@@ -55,7 +55,7 @@ it('refuses hours on a task of a group the worker is not in, and takes them on t
     $me = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01');
 
     $this->actingAs($me)->post('/work-hours/record', ['task_id' => $lathe->id, 'work_date' => '2027-01-15', 'hours' => '2'])
-        ->assertSessionHasErrors(['task_id' => $me->name.' was not a member of Made-up Workshop on that day. Pick a task of one of their groups, or add them to the group first.']);
+        ->assertSessionHasErrors(['task_id' => $me->name.' was not a member of Made-up Workshop on that day. If they were, change the start day of the membership on the group\'s page first.']);
     expect(Entry::query()->count())->toBe(0);
 
     $this->actingAs($me)->post('/work-hours/record', ['task_id' => $pruning->id, 'work_date' => '2027-01-15', 'hours' => '2'])->assertSessionHasNoErrors();
@@ -85,7 +85,7 @@ it('refuses a new task in a project of a group the worker is not in', function (
     expect(Task::query()->where('name', 'Made-up sharpening')->exists())->toBeFalse();
 });
 
-it('shows a resident in no group where to ask to join', function () {
+it('shows a resident in no group where to join one', function () {
     ogTasks();
 
     $this->actingAs(ogResident())->get('/work-hours/record')->assertOk()
@@ -122,4 +122,32 @@ it('lists only the sheet person\'s groups on a paper sheet, and refuses a line o
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $pruning->id, 'work_date' => '2027-01-10', 'hours' => '1'])
         ->assertSessionHasNoErrors();
     expect(Entry::query()->sole()->task_id)->toBe($pruning->id);
+});
+
+it('lets a member start a project from Record time, without approval, and someone outside the group not (#460)', function () {
+    [$pruning] = ogTasks();
+    $empty = GroupsFixture::team('Made-up Bees', $pruning->project->group);
+    $me = GroupsFixture::member($empty, ogResident(), '2020-01-01');
+
+    $this->actingAs($me)->get('/work-hours/record')->assertOk()->assertSee('Your groups have no project yet')->assertDontSee('You are not a member of any group yet')
+        ->assertSee('data-dialog-open="add-project"', false)->assertSee('value="'.$empty->id.'"', false);
+    $this->post('/work-hours/projects', ['group_id' => $empty->id, 'name' => 'Made-up hives', 'back' => 'record', 'dialog' => 'add-project'])
+        ->assertRedirect('/work-hours/record')->assertSessionHasNoErrors();
+    $project = Project::query()->where('name', 'Made-up hives')->sole();
+    $this->get('/work-hours/record')->assertSee('Made-up hives')->assertDontSee('Your groups have no project yet');
+
+    // The hours go on a task of it at once, approved as it is added.
+    $this->post('/work-hours/record', ['task_id' => 'new', 'project_id' => $project->id, 'new_task_name' => 'Made-up hive check', 'work_date' => '2027-01-15', 'hours' => '1'])->assertSessionHasNoErrors();
+    expect(Task::query()->where('name', 'Made-up hive check')->sole()->approved_at)->not->toBeNull();
+
+    $this->actingAs(ogResident())->post('/work-hours/projects', ['group_id' => $empty->id, 'name' => 'Made-up other'])->assertForbidden();
+});
+
+it('offers Join on Task lists by each group one is not in (#460)', function () {
+    [$pruning, $lathe] = ogTasks();
+    $me = GroupsFixture::member($pruning->project->group, ogResident(), '2020-01-01');
+
+    $this->actingAs($me)->get('/work-hours/tasks')->assertOk()
+        ->assertSee('action="'.route('groups.join', $lathe->project->group_id, false).'"', false)
+        ->assertDontSee('action="'.route('groups.join', $pruning->project->group_id, false).'"', false);
 });

@@ -124,7 +124,7 @@ final class HomeLines
         }
     }
 
-    /** @return list<array{group: Group, count: int}> in tree order, as the join requests are */
+    /** @return list<array{group: Group, count: int}> in tree order */
     private function tasksByGroup(Contact $viewer): array
     {
         $tasks = $this->tasksToApprove->for($viewer)->groupBy(fn (Task $task) => $task->project->group_id);

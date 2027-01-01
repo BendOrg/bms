@@ -2,6 +2,8 @@
 
 Status: draft for approval, 18 December 2026. Issue #363; the rulings this design rests on are in the issue's comments.
 
+> **Changed on 1 January 2027 (#460).** Nobody asks to join and nobody accepts any more: whoever takes part joins any focus group or team at once, and sets their own start day to any day in the past. The request, its emails, its home-page lines and `receive-join-request-emails` are gone. Where this design says ask, wait, accept or refuse, read join.
+
 ## What problem does this solve?
 
 Work hours are recorded against tasks, tasks sit in projects, and projects belong to a group: the Coordination Committee (CC), a focus group, or a team. So before anyone records an hour on 1 January, BMS has to know Bend's groups and who is in them. Today it knows too little. The `groups` table holds a name, a kind and a parent, but a parent must be a top-level group, so the real shape (CC, then focus groups, then teams) does not fit. A membership is either `member` or `convenor`, which cannot say that someone convenes the Technical Team and also represents the Social Focus Group on the CC. And a resident who ticks a group on My details is in it at once, which did not matter while membership carried no rights.

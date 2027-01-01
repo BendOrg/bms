@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Groups\Api\Groups;
+use Modules\Groups\Members\GroupMemberships;
 use Modules\Groups\Models\Group;
 use Modules\WorkHours\Groups\GroupPages;
 use Modules\WorkHours\Models\Project;
@@ -34,7 +35,7 @@ class TaskListController extends Controller
 
         // One box per head (the committee or a focus group), in tree order, with a fold inside for each of its
         // groups that has an open project: its own projects first, then its teams (#417). Only groups with an open
-        // project show; a convenor starts a group's first project with the form above them.
+        // project show; a member starts a group's first project with the button above them.
         $heads = [];
         foreach ($groups->filter(fn (Group $group) => $projects->has($group->id)) as $group) {
             $head = $group->kind === 'team' && $group->parent !== null ? $group->parent : $group;
@@ -49,6 +50,7 @@ class TaskListController extends Controller
         return view('workhours::tasks.index', [
             'heads' => array_values($heads),
             'managed' => $managed,
+            'join' => GroupMemberships::joining($user),
             // A project hangs off a focus group or a team, never the committee itself (#371): ProjectController refuses it.
             'projectGroups' => $managed->reject(fn (Group $group) => $group->isCommittee())->values(),
             'managedIds' => $managed->pluck('id'),

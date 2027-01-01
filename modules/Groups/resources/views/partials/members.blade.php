@@ -1,51 +1,5 @@
 {{-- A group's current members, for those who may see them, with ending or withdrawing a membership and adding a person for those who manage them (#368). --}}
-@props(['group', 'memberships', 'held', 'canManageMembers' => false, 'canManageRoles' => false, 'people', 'requests' => collect(), 'viewerId' => null, 'acceptsOwn' => false])
-@if ($canManageMembers && $requests->isNotEmpty())
-    <x-section-heading id="requests-heading">Asking to join</x-section-heading>
-    <x-table class="mb-3" labelledby="requests-heading">
-        <thead><tr><th>Name</th><th>Asked</th><th></th></tr></thead>
-        <tbody>
-            @foreach ($requests as $request)
-                <tr>
-                    <td>{{ $request->contact->name }}</td>
-                    <td>{{ $request->created_at->format('j M Y') }}</td>
-                    <td>
-                        @if ($request->contact_id === $viewerId && ! $acceptsOwn)
-                            <span class="text-muted">Someone else answers your own request. You can cancel it on My details.</span>
-                        @else
-                        <x-form-row tight>
-                            <x-dialog id="accept-request-{{ $request->id }}" title="Accept {{ $request->contact->name }}'s request" trigger="Accept" button>
-                                <form method="POST" action="{{ route('groups.requests.accept', $request->id, false) }}" class="flex flex-col gap-3">
-                                    @csrf
-                                    <input type="hidden" name="dialog" value="accept-request-{{ $request->id }}">
-                                    <x-field type="date" name="from" optional label="Start day" help="Today if blank" full :returned="old('dialog') === 'accept-request-'.$request->id" />
-                                    <x-form-actions>
-                                        <x-button size="sm">Accept</x-button>
-                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-                                    </x-form-actions>
-                                </form>
-                            </x-dialog>
-                            @unless ($request->contact_id === $viewerId)
-                            <x-dialog id="refuse-request-{{ $request->id }}" title="Refuse {{ $request->contact->name }}'s request" trigger="Refuse" button>
-                                <form method="POST" action="{{ route('groups.requests.refuse', $request->id, false) }}" class="flex flex-col gap-3">
-                                    @csrf
-                                    <input type="hidden" name="dialog" value="refuse-request-{{ $request->id }}">
-                                    <x-field name="note" personal-note label="Why not" required maxlength="500" full :returned="old('dialog') === 'refuse-request-'.$request->id" />
-                                    <x-form-actions>
-                                        <x-button size="sm">Refuse</x-button>
-                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-                                    </x-form-actions>
-                                </form>
-                            </x-dialog>
-                            @endunless
-                        </x-form-row>
-                        @endif
-                    </td>
-                </tr>
-            @endforeach
-        </tbody>
-    </x-table>
-@endif
+@props(['group', 'memberships', 'held', 'canManageMembers' => false, 'canManageRoles' => false, 'people'])
 <x-section-heading id="members-heading">Members</x-section-heading>
 @if ($canManageMembers)
     <div class="mb-3 flex flex-wrap gap-2">
@@ -69,7 +23,7 @@
     </div>
 @endif
 @if ($memberships->isEmpty())
-    <x-help class="mb-3">Nobody belongs to this group yet. People ask to join on their own details.</x-help>
+    <x-help class="mb-3">Nobody belongs to this group yet.</x-help>
 @else
     <x-table class="mb-3" labelledby="members-heading">
         <thead><tr><th>Name</th><th>Roles</th><th>Since</th>@if ($canManageMembers)<th></th>@endif</tr></thead>
@@ -117,6 +71,7 @@
                             @endforelse
                         @endif
                         @if ($membership->until_date === null)
+                            @include('groups::partials.start-day', ['membership' => $membership, 'group' => $group, 'who' => $membership->contact->name, 'dialog' => 'member-start-'.$membership->id])
                             @if ($canManageRoles || $held->where('contact_id', $membership->contact_id)->isEmpty())
                                 <x-dialog id="end-membership-{{ $membership->id }}" title="End {{ $membership->contact->name }}'s membership" trigger="End membership" button>
                                     <form method="POST" action="{{ route('groups.members.end', $membership->id, false) }}" class="flex flex-col gap-3">

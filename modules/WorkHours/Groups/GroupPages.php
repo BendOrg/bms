@@ -35,13 +35,15 @@ final class GroupPages
 
     /**
      * Where a project form sends the person back to: the group page when the form came from there (`back=group`),
-     * else Task lists. `back` names a page, never an address, so it cannot send anyone off the site.
+     * Record time (`back=record`, #460), else Task lists. `back` names a page, never an address, so it cannot send anyone off the site.
      */
     public static function wayBack(Request $request, int $groupId, string $groupAnchor, string $listAnchor): string
     {
-        return $request->input('back') === 'group'
-            ? route('groups.show', $groupId, false).'#'.$groupAnchor
-            : route('wh.tasks.index', [], false).'#'.$listAnchor;
+        return match ($request->input('back')) {
+            'group' => route('groups.show', $groupId, false).'#'.$groupAnchor,
+            'record' => route('wh.record', [], false),
+            default => route('wh.tasks.index', [], false).'#'.$listAnchor,
+        };
     }
 
     /** Back to "Closed tasks and projects" after reopening something there, with the group and words it was filtered by (#452). */

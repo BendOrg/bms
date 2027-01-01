@@ -79,7 +79,7 @@
                         @endforelse
                     </ul>
                 @else
-                    @include('groups::partials.my-groups', ['groups' => $groups, 'memberOf' => $memberOf, 'waiting' => $waiting, 'roleGroups' => $roleGroups, 'person' => $person, 'isSelf' => $isSelf])
+                    @include('groups::partials.my-groups', ['groups' => $groups, 'memberships' => $memberships, 'roleGroups' => $roleGroups, 'person' => $person, 'isSelf' => $isSelf])
                 @endif
             </x-card>
         @endif

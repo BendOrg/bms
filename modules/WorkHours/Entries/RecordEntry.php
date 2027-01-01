@@ -386,7 +386,7 @@ class RecordEntry
     {
         if (! $this->groups->isMemberOn($worker->id, $groupId, $date)) {
             $group = $this->groups->find($groupId) ?? throw new RuntimeException("Group {$groupId} is missing.");
-            throw ValidationException::withMessages(['task_id' => "{$worker->getAttribute('name')} was not a member of {$group->label()} on that day. Pick a task of one of their groups, or add them to the group first."]);
+            throw ValidationException::withMessages(['task_id' => "{$worker->getAttribute('name')} was not a member of {$group->label()} on that day. If they were, change the start day of the membership on the group's page first."]);
         }
     }
 

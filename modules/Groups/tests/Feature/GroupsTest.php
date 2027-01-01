@@ -214,6 +214,6 @@ it('puts Withdraw last in every member row, after End role and End membership', 
     $row = fn (string $name) => Str::before(Str::after($html, "<td>{$name}</td>"), '</tr>');
     $triggers = fn (string $name) => preg_match_all('/data-dialog-open="([a-z]+(?:-[a-z]+)*)-[0-9a-f]+"/', $row($name), $m) ? $m[1] : [];
 
-    expect($triggers('Mia Member'))->toBe(['end-role', 'end-membership', 'withdraw'])
-        ->and($triggers('Cleo Member'))->toBe(['make-convenor', 'end-membership', 'withdraw']);
+    expect($triggers('Mia Member'))->toBe(['end-role', 'member-start', 'end-membership', 'withdraw'])
+        ->and($triggers('Cleo Member'))->toBe(['make-convenor', 'member-start', 'end-membership', 'withdraw']);
 });

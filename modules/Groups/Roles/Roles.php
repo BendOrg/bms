@@ -18,7 +18,7 @@ use Modules\Groups\Models\GroupRole;
 /**
  * Giving and ending roles (#367). A person may hold any number of roles and a representative's role any number
  * of holders, but a group has one convenor at a time (#389): giving the role hands it over. Holding one needs a membership of the group, so giving a role to someone who is not a
- * member adds the membership too, accepted by whoever gave the role, and accepts a request to join that is waiting.
+ * member adds the membership too.
  */
 class Roles
 {
@@ -49,11 +49,8 @@ class Roles
             if ($role === Role::Convenor) {
                 self::handOverConvenor($locked, $person, $from, $by);
             }
-            if ($membership === null) {
+            if ($membership?->state !== MembershipState::Current) {
                 $this->memberships->add($person, $locked, $by, $from);
-            } elseif ($membership->state === MembershipState::Requested) {
-                // Giving a role to someone who has asked to join answers their request: yes.
-                $this->memberships->accept($membership, $by, $from);
             } elseif ($membership->from_date->toDateString() > $from) {
                 throw ValidationException::withMessages(['from' => 'The start cannot be before they joined the group.']);
             }
@@ -76,14 +73,14 @@ class Roles
 
     /**
      * A representative belongs to the group they speak for (#456): from the day the role starts, or the day after
-     * they last left the group when that is later. One who is in it already stays as they are, and a waiting
-     * request to join is accepted. Ending the role leaves this membership.
+     * they last left the group when that is later. One who is in it already stays as they
+     * are. Ending the role leaves this membership.
      */
     private function joinRepresented(Contact $person, Group $group, Contact $by, string $from): void
     {
         $locked = Memberships::lockedGroup($group);
         $open = GroupMembership::open()->where('contact_id', $person->id)->where('group_id', $locked->id)->lockForUpdate()->first();
-        if ($open !== null && $open->state !== MembershipState::Requested) {
+        if ($open?->state === MembershipState::Current) {
             return;
         }
         $left = GroupMembership::current()->where('contact_id', $person->id)->where('group_id', $locked->id)
@@ -94,11 +91,7 @@ class Roles
                 throw ValidationException::withMessages(['represents' => "They left {$locked->label()} today, so they can join it again from tomorrow. Give the role then."]);
             }
         }
-        if ($open !== null) {
-            $this->memberships->accept($open, $by, $from);
-        } else {
-            $this->memberships->add($person, $locked, $by, $from);
-        }
+        $this->memberships->add($person, $locked, $by, $from);
     }
 
     /**

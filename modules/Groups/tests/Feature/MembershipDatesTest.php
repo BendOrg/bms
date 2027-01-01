@@ -207,14 +207,7 @@ it('refuses a back-dated start on or before the last day of the person\'s previo
     $memberships = app(Memberships::class);
     $sam = GroupsFixture::member($team, from: '2027-01-02', until: '2027-01-10');
 
-    expect(mbdRefusal(fn () => $memberships->add($sam, $team, $officer, '2027-01-10')))->toBe(['from' => 'They were still a member then.'])
-        ->and(mbdRefusal(fn () => $memberships->add($sam, $team, $officer, '2027-01-01')))->toBe(['from' => 'They were still a member then.']);
+    expect(mbdRefusal(fn () => $memberships->add($sam, $team, $officer, '2027-01-10')))->toBe(['from' => 'An earlier membership of this group still ran on that day. Choose a later day.'])
+        ->and(mbdRefusal(fn () => $memberships->add($sam, $team, $officer, '2027-01-01')))->toBe(['from' => 'An earlier membership of this group still ran on that day. Choose a later day.']);
     $memberships->add($sam, $team, $officer, '2027-01-11');
-
-    $pat = GroupsFixture::member($team, from: '2027-01-02', until: '2027-01-10');
-    $request = $memberships->ask($pat, $team);
-    expect(mbdRefusal(fn () => $memberships->accept($request, $officer, '2027-01-09')))->toBe(['from' => 'They were still a member then.'])
-        ->and($request->fresh()->state)->toBe(MembershipState::Requested);
-    $memberships->accept($request, $officer);
-    expect($request->fresh()->state)->toBe(MembershipState::Current);
 });
