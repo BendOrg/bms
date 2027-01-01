@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Obligations;
 
+use Modules\Core\Values\Hours;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 
 /**
@@ -44,6 +45,48 @@ final readonly class LotLine
         public bool $pooled = false,
     ) {
         $this->billTo = ObligationWords::billTo($mode, $payerName);
+    }
+
+    /**
+     * The lot's households with somebody in them, by label. An organisation pays for its households' hours by a
+     * rule of its own, so none of them is missing any or has any over. A vacant-lot owner's line is in
+     * none of them: see outsideHouseholds() (#450).
+     *
+     * @param  array<int, string>  $labels  by household id; without them the order is that of their first person
+     * @return list<LotHousehold>
+     */
+    public function households(array $labels = []): array
+    {
+        $members = [];
+        foreach ($this->people as $person) {
+            if ($person->householdId !== null) {
+                $members[$person->householdId][] = $person;
+            }
+        }
+
+        $households = [];
+        foreach ($members as $id => $people) {
+            $sum = fn (string $what): Hours => Hours::sum(array_map(fn (PersonLine $p): Hours => Hours::fromFloat($p->{$what}), $people));
+            $missing = $this->kind === LotKind::Organisation ? Hours::zero() : $sum('billed');
+            $over = $missing->isPositive() || $this->kind === LotKind::Organisation ? Hours::zero() : $sum('done')->minus($sum('owed'))->atLeastZero();
+            $households[] = new LotHousehold($id, $labels[$id] ?? '', $people, $sum('owed')->toFloat(), $sum('done')->toFloat(), $missing->toFloat(), $over->toFloat());
+        }
+        usort($households, fn (LotHousehold $a, LotHousehold $b): int => strnatcmp($a->label, $b->label));
+
+        return $households;
+    }
+
+    /** @return list<PersonLine> */
+    public function outsideHouseholds(): array
+    {
+        return array_values(array_filter($this->people, fn (PersonLine $p): bool => $p->householdId === null));
+    }
+
+    /** Whether a household's hours over are of no use to another that is short, which the lot's totals do not show. */
+    public function householdsCountApart(): bool
+    {
+        return array_any($this->households(), fn (LotHousehold $h): bool => $h->over > 0)
+            && array_any($this->households(), fn (LotHousehold $h): bool => $h->missing > 0);
     }
 
     /** What the people column says when nobody on the lot owes hours. */

@@ -47,6 +47,20 @@ final readonly class PeriodOverview
         return ['owed' => $owed->toFloat(), 'done' => $done->toFloat(), 'short' => $short->toFloat(), 'amount' => $amount->toFloat(), 'passOn' => $passOn->toFloat()];
     }
 
+    /** @return list<int> the households of the lots that have several, which the page names (#450) */
+    public function householdsToName(): array
+    {
+        $ids = [];
+        foreach ($this->lots as $line) {
+            $households = $line->households();
+            if (count($households) > 1) {
+                array_push($ids, ...array_map(fn (LotHousehold $h): int => $h->id, $households));
+            }
+        }
+
+        return $ids;
+    }
+
     /** Who the organisations' pass-on goes to (wh.org_passon_to), or '' when nothing is passed on. */
     public function passOnTo(): string
     {

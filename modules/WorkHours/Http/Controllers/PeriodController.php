@@ -13,6 +13,7 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Values\Hours;
 use Modules\Core\Values\Money;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
@@ -61,7 +62,7 @@ class PeriodController extends Controller
         return redirect()->route($pages[$to], [$start, (int) $about]);
     }
 
-    public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles, BilledPeriods $billed): View
+    public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles, BilledPeriods $billed, RegisterReader $register): View
     {
         Gate::authorize('view-wh-periods');
         // The period's entries, read once for the facts, the doubles and the unapproved hours (#208).
@@ -77,6 +78,7 @@ class PeriodController extends Controller
                 : $settings->versionInForce(PeriodMinter::POLICY, $period->start),
             'billingOn' => $rules->billingOn,
             'overview' => $overview,
+            'householdLabels' => $register->householdLabels($overview->householdsToName()),
             'totals' => $overview->totals(),
             'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
             'doublesWaiting' => count($doubles->waiting($period, $entries)),
