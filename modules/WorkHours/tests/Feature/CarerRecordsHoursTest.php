@@ -111,9 +111,8 @@ it('refuses a carer whose link has ended or was withdrawn', function (string $ho
     $this->actingAs($carer)->get("/me?person={$child->id}")->assertForbidden();
     $this->actingAs($carer)->patch("/me?person={$child->id}", ['first_name' => 'X', 'last_name' => 'Y', 'phone' => '1'])->assertForbidden();
     $this->actingAs($carer)->get('/me')->assertOk()->assertDontSee('Little One');
-    crhRecordFor($carer, $child, $task)->assertSessionHasErrors('lines.0.credit_contact_id');
 
-    expect($child->fresh()->phone)->toBe('0400 999 999')->and(Entry::query()->count())->toBe(0);
+    expect($child->fresh()->phone)->toBe('0400 999 999');
 })->with(['ended today', 'ended earlier', 'withdrawn', 'not yet begun']);
 
 it('lists a child in the household they live in', function () {

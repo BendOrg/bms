@@ -119,7 +119,7 @@ class RecordController extends Controller
             'projects' => $projects,
             'person' => $person,
             'lines' => self::lines($register, $user, $today),
-            'blankLine' => self::peopleOn($user, RecordEntry::creditChoices($register, $user, $user, $today), null, null),
+            'blankLine' => self::peopleOn($user, RecordEntry::creditChoices($register, $today), null, null),
             'maxLines' => config()->integer('workhours.lines_per_save'),
             'totals' => $totals->for($user, $today),
             'entries' => $entries,
@@ -162,13 +162,13 @@ class RecordController extends Controller
         $line = is_int($number) && is_array($lines[$number]) ? $lines[$number] : [];
         $on = BendDate::dayOr($line['work_date'] ?? null, CarbonImmutable::now()->startOfDay());
 
-        return view('workhours::record._people', ['n' => $number ?? 0] + self::peopleOn($user, RecordEntry::creditChoices($register, $user, $user, $on), $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null));
+        return view('workhours::record._people', ['n' => $number ?? 0] + self::peopleOn($user, RecordEntry::creditChoices($register, $on), $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null));
     }
 
     /**
      * The form's lines: one, or after a refused save those that were sent, each with the people for its own date.
      *
-     * @return array<int|string, array{forOthers: bool, workers: Collection<int, Contact>, countsFor: Collection<int, Contact>, chosenWorker: string, chosen: string}>
+     * @return array<int|string, array{me: Contact, forOthers: bool, workers: Collection<int, Contact>, countsFor: Collection<int, Contact>, chosenWorker: string, chosen: string}>
      */
     private static function lines(RegisterReader $register, Contact $user, CarbonImmutable $today): array
     {
@@ -179,12 +179,12 @@ class RecordController extends Controller
         $choices = [];
         $lines = array_map(function (array $line) use ($register, $user, $today, &$choices): array {
             $on = BendDate::dayOr($line['work_date'] ?? null, $today);
-            $choices[$on->toDateString()] ??= RecordEntry::creditChoices($register, $user, $user, $on);
+            $choices[$on->toDateString()] ??= RecordEntry::creditChoices($register, $on);
 
             return self::peopleOn($user, $choices[$on->toDateString()], $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null);
         }, $sent);
 
-        return $lines !== [] ? $lines : [self::peopleOn($user, RecordEntry::creditChoices($register, $user, $user, $today), null, null)];
+        return $lines !== [] ? $lines : [self::peopleOn($user, RecordEntry::creditChoices($register, $today), null, null)];
     }
 
     /**
@@ -192,13 +192,14 @@ class RecordController extends Controller
      * hours may count for, both only people who lived at Bend or owned a lot there that day (#417).
      *
      * @param  Collection<int, Contact>  $countsFor  RecordEntry::creditChoices() for the line's day
-     * @return array{forOthers: bool, workers: Collection<int, Contact>, countsFor: Collection<int, Contact>, chosenWorker: string, chosen: string}
+     * @return array{me: Contact, forOthers: bool, workers: Collection<int, Contact>, countsFor: Collection<int, Contact>, chosenWorker: string, chosen: string}
      */
     private static function peopleOn(Contact $user, Collection $countsFor, mixed $worker, mixed $credit): array
     {
         $forOthers = Gate::forUser($user)->allows('record-for-others');
 
         return [
+            'me' => $user,
             'forOthers' => $forOthers,
             'workers' => $forOthers ? $countsFor : collect(),
             'countsFor' => $countsFor,

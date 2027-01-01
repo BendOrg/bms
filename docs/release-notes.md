@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Residents give hours to anyone at Bend (#477)
+
+Nothing needs doing by hand.
+
 ## Hours on a job as you go (#476)
 
 Nothing needs doing by hand. Jobs claimed before the release show as completed on the day of their claim, and their tasks are closed.

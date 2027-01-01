@@ -87,7 +87,7 @@ class PaperSheetController extends Controller
     /** @return Collection<int, Contact> */
     private static function lineCountsFor(RegisterReader $register, Contact $user, PaperSheet $sheet, CarbonImmutable $on): Collection
     {
-        return $sheet->contact instanceof Contact ? RecordEntry::creditChoices($register, $user, $sheet->contact, $on) : collect();
+        return $sheet->contact instanceof Contact ? RecordEntry::creditChoices($register, $on) : collect();
     }
 
     /** The day the sheet was handed in. */

@@ -164,23 +164,20 @@ it('adds no task when the entry is refused', function () {
     Mail::assertNothingSent();
 });
 
-it('counts hours for a household member or someone they care for, and nobody else', function () {
+it('lets a resident give their hours to anyone who lived at Bend that day, in any household (#477)', function () {
     [$user, $person] = rtResident();
-    $household = Household::factory()->create();
-    Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id]);
-    $partner = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Partner']);
-    Occupancy::factory()->create(['contact_id' => $partner->id, 'household_id' => $household->id, 'role' => 'family']);
-    $cared = Contact::factory()->caredForBy($person)->create(['first_name' => 'Madeup', 'last_name' => 'Cared']);
-    // Hours count only for someone who lived at Bend on the day (#417): the person they care for lives in another house.
-    Occupancy::factory()->create(['contact_id' => $cared->id, 'role' => 'family']);
-    $stranger = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Stranger']);
+    $partner = rtLivesHere('Partner');
+    $cared = rtLivesHere('Neighbour');
+    Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Outsider']);
+    $outsider = Contact::query()->where('last_name', 'Outsider')->sole();
     $task = rtTask([], $person);
 
-    $this->actingAs($user)->get('/work-hours/record')->assertSee('Madeup Partner')->assertSee('Madeup Cared')->assertDontSee('Madeup Stranger');
+    $html = $this->actingAs($user)->get('/work-hours/record')->assertSee('Who do these hours count for?')->assertSee('Madeup Partner')->assertSee('Madeup Neighbour')->assertDontSee('Madeup Outsider')->getContent();
+    expect(substr_count($html, '<option value="'.$person->id.'"'))->toBe(0);
 
     $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['credit_contact_id' => $partner->id])))->assertSessionHasNoErrors();
     $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['credit_contact_id' => $cared->id])))->assertSessionHasNoErrors();
-    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['credit_contact_id' => $stranger->id])))->assertSessionHasErrors('lines.0.credit_contact_id');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(rtInput($task, ['credit_contact_id' => $outsider->id])))->assertSessionHasErrors('lines.0.credit_contact_id');
 
     $entries = Entry::query()->orderBy('id')->get();
     expect($entries)->toHaveCount(2)
@@ -472,7 +469,7 @@ it('refuses hours counted for someone who did not live at Bend on the work date 
     expect(Entry::query()->sole()->credit_contact_id)->toBe($leaver->id);
 });
 
-it('offers a neighbour only the household members who lived with them on the work date (#417)', function () {
+it('offers a resident only the people who lived at Bend on the work date (#417)', function () {
     [$user, $person] = rtResident();
     $household = Household::factory()->create();
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id]);

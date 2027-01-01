@@ -174,7 +174,7 @@ Exemptions (builder's call): the decision reference is short free text (up to 80
 ## Pages
 
 1. **Work hours** (`/work-hours`): this period's hours done out of owed, with a bar, what is left and why, and the entries, including hours someone else did for you. When hours are left and the job board has open jobs, a line points to the job board (it was a setting, `wh.board_nudge`, until #69).
-2. **Record time** (`/work-hours/record`): date (no future dates; not before the earliest open date, which follows `wh.cutoff_days`), a task from the lists or a new task under a group's project, hours, note, "these hours count for someone else", and "count these hours in" when carry-over allows. The double-entry checks run before saving.
+2. **Record time** (`/work-hours/record`): date (no future dates; not before the earliest open date, which follows `wh.cutoff_days`), a task from the lists or a new task under a group's project, hours, note, "who do these hours count for?" (anyone at Bend that day, #477), and "count these hours in" when carry-over allows. The double-entry checks run before saving.
 3. **Task lists** (`/work-hours/tasks`): per group, projects and tasks; add a task; for convenors, tasks not yet approved, with approve, decline and close.
 4. **Period overview** (`/work-hours/periods/{start}`): the lots with their people, totals, and links to the shortfall list and the possible doubles. A lot with several households lists its people by household; on a private lot each household says how many hours are missing or over, since its hours help no other household (#450).
 5a. **Work hours billing** (`/work-hours/periods/{start}/billing`, #467): the same lines under each payer with one total, and what each organisation may invoice Bend for hours worked.
