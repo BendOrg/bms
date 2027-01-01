@@ -8,7 +8,9 @@ function fit(part: HTMLElement): void {
     }
     const shown = field.value === part.dataset['shownValue'];
     part.hidden = !shown;
-    part.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea').forEach((control) => {
+    part.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+        'input, select, textarea',
+    ).forEach((control) => {
         control.disabled = !shown;
     });
 }
