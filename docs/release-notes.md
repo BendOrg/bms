@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## The Calendar page (#486)
+
+Put the share link of the Bend calendar in `.env` as `BMS_CALENDAR_URL="…"`, in double quotes, and rebuild the config cache ("Changing `.env` on a running site"). Until then the menu has no Calendar page and `bms:check-config` warns.
+
 ## Four rough spots from making the slide decks (#484)
 
 Nothing needs doing by hand.

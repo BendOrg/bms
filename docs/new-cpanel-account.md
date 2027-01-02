@@ -105,6 +105,7 @@ Then create `APP_ROOT/.env` from `.env.example`. Its values are the safe ones fo
 | `BMS_IP_WHITELIST` | addresses or ranges never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated; production should list Bend's own address before the bulk invitations | the same |
 | `TRUSTED_PROXIES` | leave empty unless a proxy sits in front of PHP (see "Visitor addresses and proxies" in `docs/operations.md`) | the same |
 | `BMS_OPS_EMAIL` | who is mailed when a nightly job fails, comma-separated | the same |
+| `BMS_CALENDAR_URL` | the share link of the Bend calendar, in double quotes; empty means the menu has no Calendar page | the same |
 | `BMS_STAGING_MAIL_TO` | the only other addresses staging mails, comma-separated; empty means it mails nobody else, so "Forgot your password?" sends no link | leave out |
 
 The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is. Every deploy runs `php artisan bms:check-config`, which stops the deploy with the site in maintenance mode when a setting is unsafe for a server (debug on, `APP_ENV` other than `production` or `staging`, plain `http` in `APP_URL`, mailpit, and the like) and lists what to fix; once a release is in place you can run it by hand after any change to `.env`.

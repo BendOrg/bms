@@ -5,6 +5,7 @@ use Modules\Core\Http\Controllers\AccessGroupController;
 use Modules\Core\Http\Controllers\AccessGroupMemberController;
 use Modules\Core\Http\Controllers\AdminLoginEmailController;
 use Modules\Core\Http\Controllers\AuditTrailController;
+use Modules\Core\Http\Controllers\CalendarController;
 use Modules\Core\Http\Controllers\ForgotPasswordController;
 use Modules\Core\Http\Controllers\IpBlockController;
 use Modules\Core\Http\Controllers\LoginController;
@@ -46,6 +47,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/policies/{key}/versions/{number}/reject', [PolicyVersionsController::class, 'reject'])->whereNumber('number')->name('core.policies.versions.reject');
     Route::post('/policies/{key}/versions/{number}/withdraw', [PolicyVersionsController::class, 'withdraw'])->whereNumber('number')->name('core.policies.versions.withdraw');
     Route::get('/policies/{key}/versions/{number}/file', [PolicyVersionsController::class, 'file'])->whereNumber('number')->name('core.policies.versions.file');
+
+    Route::get('/calendar', CalendarController::class)->name('core.calendar');
 
     Route::get('/modules', [ModulesController::class, 'index'])->name('core.modules.index');
     // Every shared component on one page, for the people who build BMS (#145); never on production.

@@ -38,6 +38,7 @@
         <env name="TURNSTILE_SITE_KEY" value="1x00000000000000000000AA"/>
         <env name="TURNSTILE_SECRET_KEY" value="1x0000000000000000000000000000000AA"/>
         <env name="BMS_IP_WHITELIST" value=""/>
+        <env name="BMS_CALENDAR_URL" value=""/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="mariadb"/>
         <env name="DB_HOST" value="mariadb"/>

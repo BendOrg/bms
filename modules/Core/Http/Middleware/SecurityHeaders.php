@@ -5,6 +5,7 @@ namespace Modules\Core\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
+use Modules\Core\Pages\BendCalendar;
 use Modules\Core\Security\SecurityConfig;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -32,7 +33,7 @@ class SecurityHeaders
         $headers->set('X-Frame-Options', 'DENY');
         // frame-ancestors is ignored in a report-only policy, so it goes out enforced on its own.
         $headers->set('Content-Security-Policy', "frame-ancestors 'none'");
-        $headers->set('Content-Security-Policy-Report-Only', $this->policy($nonce));
+        $headers->set('Content-Security-Policy-Report-Only', $this->policy($nonce, $request->routeIs('core.calendar') ? BendCalendar::origin() : null));
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('Referrer-Policy', 'same-origin');
         $headers->set('Reporting-Endpoints', 'csp="'.route('core.csp-report').'"');
@@ -50,7 +51,8 @@ class SecurityHeaders
         return $response;
     }
 
-    private function policy(string $nonce): string
+    /** @param  ?string  $frame  another site this page may show in a frame, besides Turnstile */
+    private function policy(string $nonce, ?string $frame): string
     {
         return implode('; ', [
             "default-src 'self'",
@@ -59,7 +61,7 @@ class SecurityHeaders
             "img-src 'self' data:",
             "font-src 'self'",
             "connect-src 'self' ".self::TURNSTILE,
-            'frame-src '.self::TURNSTILE,
+            'frame-src '.self::TURNSTILE.($frame === null ? '' : " {$frame}"),
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
