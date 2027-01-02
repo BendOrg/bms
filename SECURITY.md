@@ -10,7 +10,7 @@ Report it privately, never in a public issue or pull request:
 - by telling one of the developers or a member of the committee directly, or
 - if you know nobody at Bend and the button is not there: open an issue titled "Security contact request" that says only that you have a security problem to report, with no details at all. A maintainer replies on the issue and arranges a private way to talk, and you send the details only then.
 
-Say what you found, where, and how to see it happen. Do not try it on the live site beyond what shows the problem, and never look at or copy residents' data to prove it. Staging (`phoenix.bend.org.au`) holds made-up data only and is the place to try things.
+Say what you found, where, and how to see it happen. Do not try it on the live site beyond what shows the problem, and never look at or copy residents' data to prove it. Staging (`staging.bend.org.au`) holds made-up data only and is the place to try things.
 
 We answer within a week, and tell you what we will do and when it is fixed.
 

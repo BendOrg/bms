@@ -8,7 +8,7 @@ Over SSH, the examples use `APP_ROOT` for the app root (`~/bms-staging.bend.org.
 
 - Host PHP: 8.5.14 (the website, since late December 2026; it was 8.3.37 before)
 - Host database: MariaDB 11.4.14
-- Staging (testing) site: `phoenix.bend.org.au`, deployed from `develop`, permanent.
+- Staging (testing) site: `staging.bend.org.au`, deployed from `develop`, permanent.
 - Production site: `bms.bend.org.au`, deployed from `main`, live from 1 January 2027.
 - Document roots: `~/bms-staging.bend.org.au/public` (staging) and `~/bms-production.bend.org.au/public` (production).
 - Databases: staging `<prefix>_bms_staging`, production `<prefix>_bms_prod`. Each has a database user of the same name. `<prefix>` is the database prefix cPanel puts in front of every database and database user (usually the account name).
@@ -572,7 +572,7 @@ This deletes everything in the staging database, the audit trail included, so th
 
 ## Setting up a new environment
 
-Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/bms-staging.bend.org.au/public`) and production (`bms.bend.org.au`, document root `~/bms-production.bend.org.au/public`). Until the secrets are set, the deploy fails at its first step and names the missing ones. `APP_ROOT` below means `~/bms-staging.bend.org.au` or `~/bms-production.bend.org.au`.
+Do this once per environment: staging (`staging.bend.org.au`, document root `~/bms-staging.bend.org.au/public`) and production (`bms.bend.org.au`, document root `~/bms-production.bend.org.au/public`). Until the secrets are set, the deploy fails at its first step and names the missing ones. `APP_ROOT` below means `~/bms-staging.bend.org.au` or `~/bms-production.bend.org.au`.
 
 1. Create the directories (over SSH from your own machine, or in the cPanel file manager):
 
@@ -586,7 +586,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
 4. Write `$APP_ROOT/.env`. Copy `.env.example`: its values are already the safe ones for production (the `#dev` lines are for your own machine and stay comments here). Fill in or check these values:
    - `APP_ENV=production` on production, and `APP_ENV=staging` on staging. The staging value is required: resetting staging data (below) refuses unless `.env` says exactly `staging`.
    - `APP_DEBUG=false`
-   - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production). The forgot-password mail is built in the queue, where there is no browser request to take the address from, so its link uses `APP_URL`. If `APP_URL` is wrong, every forgot link points nowhere.
+   - `APP_URL=https://staging.bend.org.au` (staging) or `https://bms.bend.org.au` (production). The forgot-password mail is built in the queue, where there is no browser request to take the address from, so its link uses `APP_URL`. If `APP_URL` is wrong, every forgot link points nowhere.
    - `APP_KEY` to the key from step 3.
    - `LOG_LEVEL=error`
    - `LOG_STACK=daily` and `LOG_DAILY_DAYS=30`, so the log starts a file a day and deletes files older than 30 days, as the backups age out (see "Removing a person's data").
@@ -629,7 +629,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    | `FTP_USERNAME` | FTP user |
    | `FTP_PASSWORD` | FTP password |
    | `FTP_SERVER_DIR` | App root as the FTP user sees it, with a trailing slash. With the recommended setup below (each FTP account restricted to its own app root) this is `/`. |
-   | `APP_URL` | `https://phoenix.bend.org.au` or `https://bms.bend.org.au` |
+   | `APP_URL` | `https://staging.bend.org.au` or `https://bms.bend.org.au` |
 
    The FTP server must support explicit TLS (FTPS). Use separate FTP accounts for staging and production, each restricted to its own app root, so a push to `develop` can never write into production. Both environments still run as the same cPanel user, so this restriction is only at the FTP level.
 
