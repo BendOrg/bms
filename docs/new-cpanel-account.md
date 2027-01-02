@@ -8,7 +8,7 @@ We run two environments from one cPanel account:
 
 | | Staging | Production |
 | --- | --- | --- |
-| Site | `phoenix.bend.org.au` | `bms.bend.org.au` |
+| Site | `staging.bend.org.au` | `bms.bend.org.au` |
 | Branch | `develop` | `main` |
 | App root | `~/bms-staging.bend.org.au` | `~/bms-production.bend.org.au` |
 | Document root | `~/bms-staging.bend.org.au/public` | `~/bms-production.bend.org.au/public` |
@@ -34,14 +34,14 @@ Check these with the host before you start; BMS cannot run without them.
 The `bend.org.au` zone is not hosted in the cPanel account, so the site names are added at whoever hosts Bend's DNS.
 
 1. Find the server's shared IP address in cPanel (the "Shared IP Address" in the General Information panel).
-2. At Bend's DNS provider, add an `A` record for the site name (`phoenix` or `bms` under `bend.org.au`) pointing to that address. A `CNAME` to the server's host name works as well, if the provider prefers it.
-3. Wait until `dig +short phoenix.bend.org.au` (or `bms.bend.org.au`) returns the server's address before the next step. AutoSSL cannot issue a certificate for a name that does not resolve to the server.
+2. At Bend's DNS provider, add an `A` record for the site name (`staging` or `bms` under `bend.org.au`) pointing to that address. A `CNAME` to the server's host name works as well, if the provider prefers it.
+3. Wait until `dig +short staging.bend.org.au` (or `bms.bend.org.au`) returns the server's address before the next step. AutoSSL cannot issue a certificate for a name that does not resolve to the server.
 
 Do not touch Bend's `MX` records: Bend's own mail stays where it is. The mail records BMS needs come in step 5.
 
 ## 2. Add the domain in cPanel
 
-1. In cPanel, open Domains and create the domain (`phoenix.bend.org.au` or `bms.bend.org.au`). Untick "Share document root" and set the document root to `bms-staging.bend.org.au/public` (or `bms-production.bend.org.au/public`). cPanel creates the folder.
+1. In cPanel, open Domains and create the domain (`staging.bend.org.au` or `bms.bend.org.au`). Untick "Share document root" and set the document root to `bms-staging.bend.org.au/public` (or `bms-production.bend.org.au/public`). cPanel creates the folder.
 2. In SSL/TLS Status, run AutoSSL for the new domain and check it gets a valid certificate. The deploy's smoke test calls the site over HTTPS and fails without one.
 3. In MultiPHP Manager, set the domain to PHP 8.5, with PHP-FPM if offered. If cPanel then writes a handler block into `public/.htaccess` or settings into `public/.user.ini`, read "The PHP version and the document root's `.htaccess`" in `docs/operations.md`: the first deploy replaces the `public` folder, so anything the site needs from those files must be in the repository's `public/` first.
 
@@ -88,7 +88,7 @@ Then create `APP_ROOT/.env` from `.env.example`. Its values are the safe ones fo
 | --- | --- | --- |
 | `APP_ENV` | `staging` (exactly; resetting staging data refuses otherwise) | `production` |
 | `APP_DEBUG` | `false` | `false` |
-| `APP_URL` | `https://phoenix.bend.org.au` | `https://bms.bend.org.au` (forgot-password links are built from it, so it must be exact) |
+| `APP_URL` | `https://staging.bend.org.au` | `https://bms.bend.org.au` (forgot-password links are built from it, so it must be exact) |
 | `APP_KEY` | its own key | its own key |
 | `LOG_LEVEL` | `error` | `error` |
 | `LOG_STACK`, `LOG_DAILY_DAYS` | `daily`, `30` | `daily`, `30` |
@@ -105,6 +105,7 @@ Then create `APP_ROOT/.env` from `.env.example`. Its values are the safe ones fo
 | `BMS_IP_WHITELIST` | addresses or ranges never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated; production should list Bend's own address before the bulk invitations | the same |
 | `TRUSTED_PROXIES` | leave empty unless a proxy sits in front of PHP (see "Visitor addresses and proxies" in `docs/operations.md`) | the same |
 | `BMS_OPS_EMAIL` | who is mailed when a nightly job fails, comma-separated | the same |
+| `BMS_CALENDAR_URL` | the share link of the Bend calendar, in double quotes; empty means the menu has no Calendar page | the same |
 | `BMS_STAGING_MAIL_TO` | the only other addresses staging mails, comma-separated; empty means it mails nobody else, so "Forgot your password?" sends no link | leave out |
 
 The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is. Every deploy runs `php artisan bms:check-config`, which stops the deploy with the site in maintenance mode when a setting is unsafe for a server (debug on, `APP_ENV` other than `production` or `staging`, plain `http` in `APP_URL`, mailpit, and the like) and lists what to fix; once a release is in place you can run it by hand after any change to `.env`.
@@ -180,7 +181,7 @@ Then add these environment secrets. The deploy workflow (`deploy.yml`) uses all 
 | `FTP_USERNAME` | the environment's FTP account, in full (often `name@domain`) |
 | `FTP_PASSWORD` | its password |
 | `FTP_SERVER_DIR` | the app root as the FTP account sees it, with a trailing slash; `/` when the account is restricted to the app root |
-| `APP_URL` | `https://phoenix.bend.org.au` or `https://bms.bend.org.au`; the smoke test calls it after each deploy |
+| `APP_URL` | `https://staging.bend.org.au` or `https://bms.bend.org.au`; the smoke test calls it after each deploy |
 
 Nothing else goes into GitHub. The database, mail and app key live only in the server's `.env`, and the deploy never writes or reads `.env`.
 

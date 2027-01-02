@@ -8,7 +8,7 @@ Over SSH, the examples use `APP_ROOT` for the app root (`~/bms-staging.bend.org.
 
 - Host PHP: 8.5.14 (the website, since late December 2026; it was 8.3.37 before)
 - Host database: MariaDB 11.4.14
-- Staging (testing) site: `phoenix.bend.org.au`, deployed from `develop`, permanent.
+- Staging (testing) site: `staging.bend.org.au`, deployed from `develop`, permanent.
 - Production site: `bms.bend.org.au`, deployed from `main`, live from 1 January 2027.
 - Document roots: `~/bms-staging.bend.org.au/public` (staging) and `~/bms-production.bend.org.au/public` (production).
 - Databases: staging `<prefix>_bms_staging`, production `<prefix>_bms_prod`. Each has a database user of the same name. `<prefix>` is the database prefix cPanel puts in front of every database and database user (usually the account name).
@@ -502,7 +502,7 @@ Every page in the `web` route group carries `X-Frame-Options: DENY` with `Conten
 
 `public/.htaccess` sets the same frame, sniffing, referrer and HSTS headers (HSTS over HTTPS only) for what never reaches the `web` group: static files, Apache's own error pages, the 503 page of maintenance mode, `/up` and unmatched 404s. It needs Apache's `mod_headers`, which cPanel hosts have. When you change a value in the middleware or `bms.hsts_max_age`, change it in `.htaccess` too; `SecurityHeadersTest` fails until they agree.
 
-The full content security policy (scripts, styles and frames from the site itself and from Cloudflare Turnstile, script and style tags with the page's nonce) goes out as `Content-Security-Policy-Report-Only`. Browsers block nothing yet. They post what they would block to `/csp-report` (by `report-uri`, and by `report-to` through the `Reporting-Endpoints` header), which writes one error per report (a server logs at `LOG_LEVEL=error`, so a warning would be lost; before #440 it was, so an empty log from before then says nothing), `Content security policy report`, to `storage/logs/laravel.log`: the page's path (a long token in it replaced by `{token}`), the directive, the blocked origin or keyword (`inline`, `eval`), and the script's path and line. It takes no session or cookie, and one address may post `bms.csp_reports_per_minute` reports a minute. Reports from browser extensions (a `chrome-extension` or `moz-extension` source) are not ours and can be ignored.
+The full content security policy (scripts, styles and frames from the site itself and from Cloudflare Turnstile, script and style tags with the page's nonce; on the *Calendar* page also a frame from the calendar's site) goes out as `Content-Security-Policy-Report-Only`. Browsers block nothing yet. They post what they would block to `/csp-report` (by `report-uri`, and by `report-to` through the `Reporting-Endpoints` header), which writes one error per report (a server logs at `LOG_LEVEL=error`, so a warning would be lost; before #440 it was, so an empty log from before then says nothing), `Content security policy report`, to `storage/logs/laravel.log`: the page's path (a long token in it replaced by `{token}`), the directive, the blocked origin or keyword (`inline`, `eval`), and the script's path and line. It takes no session or cookie, and one address may post `bms.csp_reports_per_minute` reports a minute. Reports from browser extensions (a `chrome-extension` or `moz-extension` source) are not ours and can be ignored.
 
 When to enforce: once production has run for four weeks with no report from our own pages, and in that time people have used every module (log-in with Turnstile, two-step log-in, work hours, the policy pages, the Admin pages), rename the header in `SecurityHeaders` to `Content-Security-Policy`, drop the separate `frame-ancestors` header there, and change the `Content-Security-Policy` line in `public/.htaccess` to match (or remove it there and its test). Keep `report-uri` and `report-to`, so a blocked script still shows in the log. `scripts/smoke-test.sh` checks the headers and the redirect after every deploy.
 
@@ -572,7 +572,7 @@ This deletes everything in the staging database, the audit trail included, so th
 
 ## Setting up a new environment
 
-Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/bms-staging.bend.org.au/public`) and production (`bms.bend.org.au`, document root `~/bms-production.bend.org.au/public`). Until the secrets are set, the deploy fails at its first step and names the missing ones. `APP_ROOT` below means `~/bms-staging.bend.org.au` or `~/bms-production.bend.org.au`.
+Do this once per environment: staging (`staging.bend.org.au`, document root `~/bms-staging.bend.org.au/public`) and production (`bms.bend.org.au`, document root `~/bms-production.bend.org.au/public`). Until the secrets are set, the deploy fails at its first step and names the missing ones. `APP_ROOT` below means `~/bms-staging.bend.org.au` or `~/bms-production.bend.org.au`.
 
 1. Create the directories (over SSH from your own machine, or in the cPanel file manager):
 
@@ -586,7 +586,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
 4. Write `$APP_ROOT/.env`. Copy `.env.example`: its values are already the safe ones for production (the `#dev` lines are for your own machine and stay comments here). Fill in or check these values:
    - `APP_ENV=production` on production, and `APP_ENV=staging` on staging. The staging value is required: resetting staging data (below) refuses unless `.env` says exactly `staging`.
    - `APP_DEBUG=false`
-   - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production). The forgot-password mail is built in the queue, where there is no browser request to take the address from, so its link uses `APP_URL`. If `APP_URL` is wrong, every forgot link points nowhere.
+   - `APP_URL=https://staging.bend.org.au` (staging) or `https://bms.bend.org.au` (production). The forgot-password mail is built in the queue, where there is no browser request to take the address from, so its link uses `APP_URL`. If `APP_URL` is wrong, every forgot link points nowhere.
    - `APP_KEY` to the key from step 3.
    - `LOG_LEVEL=error`
    - `LOG_STACK=daily` and `LOG_DAILY_DAYS=30`, so the log starts a file a day and deletes files older than 30 days, as the backups age out (see "Removing a person's data").
@@ -597,6 +597,8 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, the site's Cloudflare Turnstile keys. Log-ins are refused while the secret is missing. `docs/new-cpanel-account.md` (step 6) says how to create them.
    - `TRUSTED_PROXIES`, normally left empty. Only if a proxy sits in front of PHP: its addresses (see "Visitor addresses and proxies").
    - `BMS_IP_WHITELIST`, optional: addresses or ranges that are never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated.
+
+   - `BMS_CALENDAR_URL`, in double quotes: the share link of the Bend calendar that the *Calendar* page shows. Anyone who has the link can open the calendar, so keep it out of the repository, the issues and this file. Empty, the menu has no Calendar page. The calendar itself is kept on calendar.online: BMS stores nothing of it, so a data removal does not reach a name typed in there.
 
    **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it. Every two-step log-in secret is encrypted with `APP_KEY`, so losing or changing the key locks every officer out of two-step log-in, and each would need a reset. If the key must be rotated, put the old one in `APP_PREVIOUS_KEYS` (comma-separated), so that Laravel can still decrypt what the old key encrypted.
 
@@ -627,7 +629,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    | `FTP_USERNAME` | FTP user |
    | `FTP_PASSWORD` | FTP password |
    | `FTP_SERVER_DIR` | App root as the FTP user sees it, with a trailing slash. With the recommended setup below (each FTP account restricted to its own app root) this is `/`. |
-   | `APP_URL` | `https://phoenix.bend.org.au` or `https://bms.bend.org.au` |
+   | `APP_URL` | `https://staging.bend.org.au` or `https://bms.bend.org.au` |
 
    The FTP server must support explicit TLS (FTPS). Use separate FTP accounts for staging and production, each restricted to its own app root, so a push to `develop` can never write into production. Both environments still run as the same cPanel user, so this restriction is only at the FTP level.
 

@@ -5,7 +5,7 @@ The BMS is the web application the residents of the Bend eco neighbourhood use t
 Releases: M1 Go-live on 1 January 2027 (resident roll, work hours, electricity), M2 Budget season on 1 March 2027, M3 Full system on 1 May 2027.
 
 - Production: https://bms.bend.org.au (from `main`)
-- Staging: https://phoenix.bend.org.au (from `develop`, made-up data except during a review with the real data, see `docs/operations.md`)
+- Staging: https://staging.bend.org.au (from `develop`, made-up data except during a review with the real data, see `docs/operations.md`)
 
 ## Run it locally
 

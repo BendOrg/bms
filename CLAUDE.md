@@ -31,7 +31,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 ## Workflow
 
 - Work comes from GitHub issues on `BendOrg/bms` (board: Project "BMS"). Pick a phase issue and its sub-issues. Milestones: M1 Go-live 2027-01-01, M2 Budget season 2027-03-01, M3 Full system 2027-05-01.
-- `main` is production (bms.bend.org.au). `develop` is staging (phoenix.bend.org.au). Never push to `main`. Never push directly to `develop`.
+- `main` is production (bms.bend.org.au). `develop` is staging (staging.bend.org.au). Never push to `main`. Never push directly to `develop`.
 - Branch from `develop`: `feature/<issue>-<short-name>`, for example `feature/1-foundation`.
 - Every commit message names the sub-issue it works on (`#123`).
 - One pull request per phase into `develop`, using `.github/pull_request_template.md`. It closes the parent issue and its sub-issues. The other developer reviews it.

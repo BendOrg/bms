@@ -57,6 +57,7 @@ use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Modules\ModuleServiceProvider;
 use Modules\Core\Modules\ModuleStates;
+use Modules\Core\Pages\BendCalendar;
 use Modules\Core\Pages\Checklist;
 use Modules\Core\Pages\Format;
 use Modules\Core\Pages\HomeComposer;
@@ -302,9 +303,11 @@ class CoreServiceProvider extends ModuleServiceProvider
         }
     }
 
-    /** The Admin fold-out with Core's pages in it, and their badge. Modules add their own entries. */
+    /** The Calendar, and the Admin fold-out with Core's pages in it, and their badge. Modules add their own entries. */
     private function menu(Menu $menu): void
     {
+        // No ability: the calendar is for everyone who can log in. Without its address there is nothing to open.
+        $menu->add(null, new MenuItem(self::KEY, 'Calendar', fn (): ?string => BendCalendar::url() === null ? null : route('core.calendar', [], false), pattern: 'core.calendar', order: 47));
         $menu->fold('admin', 'Admin', 100);
         $menu->add('admin',
             new MenuItem(self::KEY, 'Policies', 'core.policies.index', 'see-policies', pattern: 'core.policies.*', order: 10),

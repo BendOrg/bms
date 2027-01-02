@@ -2,6 +2,21 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## The test site is called staging.bend.org.au (#487)
+
+The test site was `phoenix.bend.org.au` until it moved to Bend's own hosting account. With the move:
+
+1. Add the `A` record for `staging` at Bend's DNS provider, pointing to the new server, and create the domain and its certificate there (`docs/new-cpanel-account.md`, steps 1 and 2). The old address keeps working meanwhile.
+2. Add `staging.bend.org.au` to the host names of the staging widget in Cloudflare Turnstile, or every log-in is refused.
+3. Set `APP_URL=https://staging.bend.org.au` in the staging `.env`: BMS answers only to the name in it. Set the same address as `APP_URL` in the GitHub environment `staging`, which the smoke test calls.
+4. Once the new site works, send visitors of the old address on to the new one for a few weeks, then remove the old DNS record.
+
+Everyone logs in again at the new address. Passwords and two-step log-in stay as they are, as long as `APP_KEY` does.
+
+## The Calendar page (#486)
+
+Put the share link of the Bend calendar in `.env` as `BMS_CALENDAR_URL="…"`, in double quotes, and rebuild the config cache ("Changing `.env` on a running site"). Until then the menu has no Calendar page and `bms:check-config` warns.
+
 ## Four rough spots from making the slide decks (#484)
 
 Nothing needs doing by hand.

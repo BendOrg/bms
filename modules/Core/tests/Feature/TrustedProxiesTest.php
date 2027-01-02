@@ -66,8 +66,8 @@ it('ignores a wildcard, which would let anyone choose their address', function (
 });
 
 it('answers only to the host name in APP_URL', function () {
-    config(['app.url' => 'https://phoenix.bend.org.au']);
+    config(['app.url' => 'https://staging.bend.org.au']);
 
     expect(app(Kernel::class)->hasMiddleware(TrustHosts::class))->toBeTrue()
-        ->and(app(TrustHosts::class)->hosts())->toBe(['^phoenix\.bend\.org\.au$']);
+        ->and(app(TrustHosts::class)->hosts())->toBe(['^staging\.bend\.org\.au$']);
 });

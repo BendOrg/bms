@@ -29,7 +29,7 @@ it('passes a safe server configuration', function () {
 });
 
 it('accepts staging as a server environment', function () {
-    config(['app.env' => 'staging', 'app.url' => 'https://phoenix.bend.org.au']);
+    config(['app.env' => 'staging', 'app.url' => 'https://staging.bend.org.au']);
 
     $this->artisan('bms:check-config')->assertExitCode(0);
 });
@@ -57,7 +57,7 @@ it('fails on each unsafe setting, naming it', function (array $settings, string 
 ]);
 
 it('only warns on staging about the hardening settings, so a deploy does not keep staging down for them', function (array $settings, string $named) {
-    config($settings + ['app.env' => 'staging', 'app.url' => 'https://phoenix.bend.org.au']);
+    config($settings + ['app.env' => 'staging', 'app.url' => 'https://staging.bend.org.au']);
 
     $this->artisan('bms:check-config')
         ->expectsOutputToContain($named)
@@ -71,7 +71,7 @@ it('only warns on staging about the hardening settings, so a deploy does not kee
 ]);
 
 it('still fails on staging for debug pages, a missing key or plain http', function (array $settings, string $named) {
-    config($settings + ['app.env' => 'staging', 'app.url' => 'https://phoenix.bend.org.au']);
+    config($settings + ['app.env' => 'staging', 'app.url' => 'https://staging.bend.org.au']);
 
     $this->artisan('bms:check-config')
         ->expectsOutputToContain($named)
@@ -79,7 +79,7 @@ it('still fails on staging for debug pages, a missing key or plain http', functi
 })->with([
     'debug on' => [['app.debug' => true], 'APP_DEBUG'],
     'no key' => [['app.key' => ''], 'APP_KEY'],
-    'plain http' => [['app.url' => 'http://phoenix.bend.org.au'], 'APP_URL'],
+    'plain http' => [['app.url' => 'http://staging.bend.org.au'], 'APP_URL'],
 ]);
 
 it('lists every problem at once', function () {
@@ -100,7 +100,7 @@ it('only warns when nobody is mailed about failed nightly jobs', function () {
 });
 
 it('warns that staging mails nobody while no reviewer is listed', function () {
-    config(['app.env' => 'staging', 'app.url' => 'https://phoenix.bend.org.au', 'bms.staging_mail_to' => []]);
+    config(['app.env' => 'staging', 'app.url' => 'https://staging.bend.org.au', 'bms.staging_mail_to' => []]);
     $this->artisan('bms:check-config')->expectsOutputToContain('BMS_STAGING_MAIL_TO')->assertExitCode(0);
 
     config(['bms.staging_mail_to' => ['reviewer@example.test']]);

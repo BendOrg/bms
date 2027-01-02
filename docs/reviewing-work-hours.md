@@ -2,7 +2,7 @@
 
 Every household at Bend owes work hours each half year, and until now recording them, chasing them and reporting them to the General Meeting has taken a lot of somebody's time. BMS is meant to take that over. Before everybody depends on it, we would like you to use it for half an hour and tell us where it confuses you or gets something wrong.
 
-The test site is at https://phoenix.bend.org.au. For this review it holds a copy of the real data from the old BMS: the real people, lots and ten years of work hours, so you can check it against what you know. Two things follow from that.
+The test site is at https://staging.bend.org.au. For this review it holds a copy of the real data from the old BMS: the real people, lots and ten years of work hours, so you can check it against what you know. Two things follow from that.
 
 - Please treat it as you treat the old system. Do not share screenshots or printouts beyond the people doing this review.
 - Nothing you change here reaches the old BMS or the new one. Your hours still have to be recorded where you record them now, and the copy is deleted when the review ends.
@@ -11,7 +11,7 @@ BMS mails only the reviewers from this site, so nobody else hears about what you
 
 ## Logging in
 
-You log in as yourself, with the email address you use in the old BMS. The first time, open https://phoenix.bend.org.au/login and choose "Forgot your password?". BMS mails you a link to choose a password. If no mail arrives within ten minutes, tell the person who sent you this page: your address may be missing from the list of reviewers, or you may not have a log-in yet.
+You log in as yourself, with the email address you use in the old BMS. The first time, open https://staging.bend.org.au/login and choose "Forgot your password?". BMS mails you a link to choose a password. If no mail arrives within ten minutes, tell the person who sent you this page: your address may be missing from the list of reviewers, or you may not have a log-in yet.
 
 If you review as an officer, BMS also asks you to set up two-step log-in. You need an authenticator app on your phone, such as Google Authenticator.
 

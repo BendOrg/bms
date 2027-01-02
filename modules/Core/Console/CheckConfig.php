@@ -3,6 +3,7 @@
 namespace Modules\Core\Console;
 
 use Illuminate\Console\Command;
+use Modules\Core\Pages\BendCalendar;
 use Modules\Core\Security\TurnstileNotConfigured;
 
 /**
@@ -125,6 +126,10 @@ class CheckConfig extends Command
         }
         if (config('app.env') === 'staging' && config('bms.staging_mail_to') === []) {
             $warnings[] = 'BMS_STAGING_MAIL_TO is empty, so staging mails nobody (besides BMS_OPS_EMAIL); "Forgot your password?" sends no link.';
+        }
+
+        if (BendCalendar::url() === null) {
+            $warnings[] = 'BMS_CALENDAR_URL is not set to an https:// address, so the menu has no Calendar page.';
         }
 
         return $warnings;
