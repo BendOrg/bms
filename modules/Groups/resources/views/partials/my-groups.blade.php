@@ -5,10 +5,11 @@
      Its buttons are forms of their own, so it sits outside the details form. --}}
 <x-fieldset legend="{{ $isSelf ? 'Your groups' : 'Groups '.$person->name.' can join' }}" :box="false" :gap="2" :legend-class="$isSelf ? 'sr-only' : 'font-semibold text-heading'" class="text-sm">
     @forelse ($groups->reject(fn ($group) => $group->isCommittee() || ($isSelf && ! isset($memberships[$group->id]))) as $group)
-        <x-form-row tight>
-            <span class="min-w-48">{{ $group->label() }}</span>
+        {{-- A list of groups to join keeps its buttons in one column; a membership has more to show and wraps. --}}
+        <div @class(['flex gap-2', 'flex-wrap items-end' => isset($memberships[$group->id]), 'items-center justify-between' => ! isset($memberships[$group->id]), 'border-b border-divider pb-2' => ! $isSelf])>
+            <span class="{{ isset($memberships[$group->id]) ? 'min-w-48' : 'min-w-0' }}">{{ $group->label() }}</span>
             @include('groups::partials.join', ['group' => $group, 'join' => ['memberships' => $memberships, 'roleGroups' => $roleGroups], 'person' => $isSelf ? null : $person])
-        </x-form-row>
+        </div>
     @empty
         <span class="text-muted">{{ $isSelf ? "You're not in a group yet." : 'No groups are set up yet.' }}</span>
     @endforelse

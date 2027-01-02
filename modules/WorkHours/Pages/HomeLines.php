@@ -12,6 +12,7 @@ use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Api\OwnershipRecord;
 use Modules\Register\Api\RegisterReader;
+use Modules\WorkHours\Entries\EntryQuestions;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Obligations\MyHoursFigures;
@@ -35,6 +36,7 @@ final class HomeLines
         private readonly MyHoursFigures $figures,
         private readonly RegisterReader $register,
         private readonly OwnCurrency $currency,
+        private readonly EntryQuestions $questions,
     ) {}
 
     public function register(PageSlots $slots, Checklist $checklist): void
@@ -91,6 +93,19 @@ final class HomeLines
                 // The households the viewer lives in; those on a lot they only own stay on My hours.
                 'households' => array_values(array_filter($figures['households'], fn (HouseholdFigures $household): bool => $household->householdId !== null && $household->people !== null)),
             ];
+        });
+
+        // What an officer asked about the hours of the viewer, or of someone they answer for (#484).
+        $slots->add('home.you.todo', WorkHoursServiceProvider::KEY, 'workhours::home.questions', function (array $context): ?array {
+            $viewer = $context['viewer'];
+            if (! $viewer instanceof Contact) {
+                return null;
+            }
+            $asked = collect([$viewer])->concat($viewer->isLeavingUser() ? [] : $viewer->caredFor())
+                ->map(fn (Contact $person): array => ['person' => $person, 'own' => $person->id === $viewer->id, 'count' => $this->questions->toAnswer($person, $viewer)->count()])
+                ->where('count', '>', 0)->values();
+
+            return $asked->isEmpty() ? null : ['asked' => $asked];
         });
 
         $slots->add('home.roles', WorkHoursServiceProvider::KEY, 'workhours::home.waiting', function (array $context): ?array {

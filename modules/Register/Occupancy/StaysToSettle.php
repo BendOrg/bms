@@ -56,8 +56,13 @@ final class StaysToSettle
     /** @return Collection<int, Occupancy> the stays nobody has confirmed, on lots this person owns and may settle */
     public function toConfirmBy(Contact $owner): Collection
     {
-        return $this->onLotsOf($owner, Occupancy::current()->where('self_declared', true)->notEndedBy(BendDate::todayString())
-            ->whereIn('id', OwnerChange::query()->unchecked()->where('kind', 'declared_stay')->select('occupancy_id')));
+        return $this->onLotsOf($owner, $this->toConfirm());
+    }
+
+    public function toConfirm(): Builder
+    {
+        return Occupancy::current()->where('self_declared', true)->notEndedBy(BendDate::todayString())
+            ->whereIn('id', OwnerChange::query()->unchecked()->where('kind', 'declared_stay')->select('occupancy_id'));
     }
 
     /** @return Collection<int, Occupancy> the stays past their expected end, on lots this person owns and may settle */

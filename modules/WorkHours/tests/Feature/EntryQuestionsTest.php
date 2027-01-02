@@ -84,6 +84,9 @@ it('asks by email and on My hours, and shows the line in question while its hour
 
     $this->actingAs($officer)->get(EQ_DOUBLES)->assertSee('In question')->assertSee('Olive Officer asked 20 Jan 2027: Made-up: did you enter this twice?')
         ->assertDontSee("ask-entry-{$a->id}", false);
+    // The home page says so too, until it is answered (#484).
+    $this->actingAs($person)->get('/')->assertOk()->assertSee('Answer a question about your hours.')->assertSee('href="/work-hours"', false);
+    $this->actingAs($officer)->get('/')->assertOk()->assertDontSee('Answer a question');
     $this->actingAs($person)->get('/work-hours')->assertOk()
         ->assertSee('A question about these hours')->assertSee('Olive Officer asks: Made-up: did you enter this twice?')
         ->assertSee("confirm-entry-{$a->id}", false)->assertSee("correct-entry-{$a->id}", false)->assertSee("withdraw-entry-{$a->id}", false)
@@ -214,10 +217,12 @@ it('asks the carer when the person has no log-in', function () {
 
     Mail::assertSent(EntryQuestioned::class, fn (EntryQuestioned $mail) => $mail->hasTo($carer->email) && str_contains($mail->render(), 'the hours of Terry Tenant'));
     $page = '/work-hours?person='.$person->id;
+    $this->actingAs($carer)->get('/')->assertOk()->assertSee('Answer a question about Terry Tenant’s hours.')->assertSee('href="'.$page.'"', false);
     $this->actingAs($carer)->get($page)->assertOk()->assertSee('A question about these hours');
     $this->actingAs($carer)->get('/work-hours')->assertDontSee('A question about these hours');
     $this->actingAs($carer)->post("/work-hours/entries/{$a->id}/confirm")->assertRedirect($page);
     expect(EntryQuestion::query()->sole()->answered_by)->toBe($carer->id);
+    $this->actingAs($carer)->get('/')->assertDontSee('Answer a question');
 });
 
 it('leaves the lines of someone who cannot log in to an officer, who corrects or withdraws with a reason', function () {

@@ -129,9 +129,9 @@ class ContactController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('register::contacts.create');
+        return view('register::contacts.create', ['givesLogins' => $request->user()->actsAsSystemAdmin()]);
     }
 
     public function store(Request $request): RedirectResponse

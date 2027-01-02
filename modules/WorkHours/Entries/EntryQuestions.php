@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Entries;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
@@ -80,6 +81,25 @@ final class EntryQuestions
 
             $question->forceFill(['answer' => $answer, 'answered_by' => $by->id, 'answered_at' => now()])->save();
         });
+    }
+
+    /**
+     * The open questions about a person's entries that the viewer can answer, in any period but a billed one, whose
+     * figures no longer change (#452).
+     *
+     * @return Collection<int, EntryQuestion>
+     */
+    public function toAnswer(Contact $person, Contact $viewer): Collection
+    {
+        $questions = EntryQuestion::query()->open()
+            ->whereHas('entry', fn ($entry) => $entry->where('worker_contact_id', $person->id))
+            ->with(['entry.worker', 'entry.task.project.group.parent', 'askedBy'])
+            ->orderBy('id')->get();
+        if ($questions->isEmpty() || ! EntryAnswerers::includes($person, $viewer)) {
+            return new Collection;
+        }
+
+        return $questions->filter(fn (EntryQuestion $question): bool => $this->billed->billedForEntry($question->entry) === null)->values()->toBase();
     }
 
     private function isPossibleDouble(Entry $entry): bool

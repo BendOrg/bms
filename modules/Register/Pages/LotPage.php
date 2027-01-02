@@ -121,6 +121,8 @@ class LotPage
             'ownerWithdrawable' => $ownerWithdrawable,
             // Stays people recorded for themselves that this owner may confirm, an owner who is an officer too (#452).
             'ownerConfirms' => $mayManage ? $this->stays->toConfirmBy($user)->pluck('id')->all() : [],
+            // An officer sees which stays wait for an answer, and settles one on the page with the owners' changes (#484).
+            'officerConfirms' => $officer ? $this->stays->toConfirm()->whereIn('household_id', $households->modelKeys())->pluck('id')->all() : [],
             'seesAgents' => $mayManage || $history,
             'owners' => $owners,
             'households' => $households,

@@ -358,12 +358,14 @@ it('shows the edit, log-in and withdraw controls only to those who edit the regi
 
     $this->actingAs(Contact::factory()->systemAdmin()->create());
     $this->get("/contacts/{$person->id}")->assertOk()->assertSee('Give a log-in')->assertSee('Withdraw this contact')->assertSee('Edit details');
+    $this->get('/contacts/create')->assertOk()->assertSee('Give them one on their page once they are added.');
 });
 
 it('adds a contact without a log-in and audits it', function () {
     contactStaff('finance-team');
 
-    $this->get('/contacts/create')->assertOk()->assertSee('Organisation name');
+    $this->get('/contacts/create')->assertOk()->assertSee('Organisation name')
+        ->assertSee('ask a system admin once they are added')->assertDontSee('Give them one on their page');
     $response = $this->post('/contacts', [
         'first_name' => 'Made-up', 'last_name' => 'Newcomer', 'email' => 'New@Example.test', 'phone' => '0400 000 000',
         'address' => '1 Example St', 'notes' => 'Met at the gate',
