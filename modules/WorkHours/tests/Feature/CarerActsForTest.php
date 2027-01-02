@@ -178,6 +178,12 @@ it('lets a current carer print the pre-filled paper sheet of the person they loo
 
     $this->actingAs($carer)->get('/work-hours/paper/print?person='.$tenant->id)->assertOk()->assertSee('Terry Tenant');
 
+    // Their name is on the list from the start, and on a stranger's it is not; the tile on their hours leads there (#482).
+    $option = '<option value="'.$tenant->id.'"';
+    $this->get('/work-hours/paper/print?person='.$carer->id)->assertOk()->assertSee($option, false)->assertSee('<option value="'.$carer->id.'"', false);
+    $this->get('/work-hours?person='.$tenant->id)->assertOk()->assertSee('href="/work-hours/paper/print?person='.$tenant->id.'"', false);
+    $this->actingAs(Contact::factory()->inGroup('residents')->create())->get('/work-hours/paper/print')->assertOk()->assertDontSee($option, false);
+
     // A leaving user prints only their own, even for someone they still look after.
     $carer->login = LoginKind::LeavingUser;
     $carer->save();

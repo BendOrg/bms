@@ -372,7 +372,7 @@ it('adds a contact without a log-in and audits it', function () {
     $person = Contact::where('last_name', 'Newcomer')->sole();
     $response->assertRedirect("/contacts/{$person->id}");
     expect($person->email)->toBe('new@example.test')->and($person->hasLogin())->toBeFalse()->and($person->notes)->toBe('Met at the gate');
-    expect(AuditEntry::where('subject_id', $person->id)->where('action', 'create')->count())->toBe(1);
+    expect(AuditEntry::where('subject_type', Contact::class)->where('subject_id', $person->id)->where('action', 'create')->count())->toBe(1);
 });
 
 it('adds an organisation contact', function () {
@@ -427,7 +427,7 @@ it('edits a contact in place and keeps the old and new value in the audit trail'
 
     $person->refresh();
     expect($person->first_name)->toBe('New')->and($person->notes)->toBe('Changed');
-    $entry = AuditEntry::where('subject_id', $person->id)->where('action', 'update')->sole();
+    $entry = AuditEntry::where('subject_type', Contact::class)->where('subject_id', $person->id)->where('action', 'update')->sole();
     expect($entry->beforeShown()['phone'])->toBe('111')->and($entry->afterShown()['phone'])->toBe('222');
 });
 

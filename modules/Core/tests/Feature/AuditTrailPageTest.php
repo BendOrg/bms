@@ -167,7 +167,7 @@ it('records a self-rename under the name the person had before it', function () 
 
     $me->update(['last_name' => 'Jefferson']);
 
-    $entry = AuditEntry::query()->where('subject_id', $me->id)->where('action', 'update')->latest('seq')->first();
+    $entry = AuditEntry::query()->where('subject_type', Contact::class)->where('subject_id', $me->id)->where('action', 'update')->latest('seq')->first();
     expect($entry->actorShown())->toBe('Thomas Hardy')->and($entry->afterShown())->toBe(['last_name' => 'Jefferson']);
 
     // The next thing they do is under the new name.

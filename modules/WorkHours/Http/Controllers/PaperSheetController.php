@@ -243,9 +243,9 @@ class PaperSheetController extends Controller
             : $current;
         abort_if($period === null, 404);
 
-        // Without the right to enter sheets: your own, and the one of whoever you look after when you came from there.
+        // Without the right to enter sheets: your own, and those of the people you look after.
         // With it: everyone who can do hours in the period (#478). Someone who cannot gets no sheet with their name on it.
-        $people = collect([$user, $person])->filter()->unique('id')->values();
+        $people = collect([$user])->concat($user->isLeavingUser() ? [] : $user->caredFor());
         $notInPeriod = null;
         if ($managesSheets) {
             $people = RecordEntry::owingOn($register, $period->start, $period->end)->orderBy('first_name')->orderBy('last_name')->get();
