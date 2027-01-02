@@ -21,7 +21,7 @@
                 <input type="hidden" name="confirm_duplicate" value="1">
             @endif
             @include('register::contacts._fields', ['contact' => null])
-            <x-help>A new contact has no log-in. Give them one on their page once they are added.</x-help>
+            <x-help>A new contact has no log-in. {{ $givesLogins ? 'Give them one on their page once they are added.' : 'If they need one, ask a system admin once they are added.' }}</x-help>
             <x-form-actions>
                 <x-button>{{ session('namesakes') ? 'Add anyway' : 'Add' }}</x-button>
                 <x-button :href="route('register.contacts.index', [], false)" variant="secondary">Cancel</x-button>

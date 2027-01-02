@@ -100,10 +100,14 @@ it('still lets an officer confirm, and says that the owner was asked', function 
     $stay = stsRecord();
     $officer = stsPerson('Cass', 'Checker', 'admin-team');
 
+    // The lot's page says that the stay waits, and where an officer settles it (#484).
+    $this->actingAs($officer)->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('to confirm')
+        ->assertSee('Confirm it under <a href="/owner-changes">', false)->assertDontSee('Confirm the stay');
     $this->actingAs($officer)->get('/owner-changes')->assertOk()->assertSee('Confirm the stay')->assertSee('The owner has been asked');
     $this->post('/owner-changes/'.OwnerChange::query()->sole()->id.'/checked')->assertRedirect('/owner-changes');
 
     expect($stay->fresh()->self_declared)->toBeFalse();
+    $this->get("/register/lots/{$this->lot->id}")->assertOk()->assertDontSee('to confirm');
     $this->actingAs($this->owner)->get('/')->assertDontSee('Is it right?');
 });
 

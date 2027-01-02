@@ -26,7 +26,7 @@
             <x-badge kind="signed">receives household bills</x-badge>
         @endif
         @if (in_array($occupancy->contact_id, $lookedAfter, true))<x-badge>looked after</x-badge>@endif
-        @if (in_array($occupancy->id, $ownerConfirms, true))<x-badge kind="warn">to confirm</x-badge>@endif
+        @if (in_array($occupancy->id, $ownerConfirms, true) || in_array($occupancy->id, $officerConfirms, true))<x-badge kind="warn">to confirm</x-badge>@endif
     </x-slot:summary>
 
     @if (in_array($occupancy->id, $ownerConfirms, true))
@@ -37,6 +37,8 @@
                 <x-button size="sm">Confirm the stay</x-button>
             </form>
         </div>
+    @elseif (in_array($occupancy->id, $officerConfirms, true))
+        <p class="mb-3 print:hidden">{{ $occupancy->contact->name }} recorded this stay. Confirm it under <a href="{{ route('register.owner-changes.index', [], false) }}">Changes by owners and residents</a>, or withdraw it below.</p>
     @endif
 
     <dl class="divide-y divide-divider">
